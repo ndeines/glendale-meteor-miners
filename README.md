@@ -4,7 +4,8 @@ A kid-friendly, multiplayer Roblox meteor-mining, vehicle-upgrading, and playful
 
 ## Quick Start in Roblox Studio
 
-1. Download **`GlendaleMeteorMiners.rbxlx`** from this repository.
+1. Download **`GlendaleMeteorMiners.rbxl`** (recommended, 57 KB) or **`GlendaleMeteorMiners.rbxlx`** from this repository.
+   - *Tip:* On GitHub, open the file and click the **Download raw file** icon (down-arrow) — or use `git clone`. Don't use browser right-click "Save Link As" on a GitHub file link, which saves an HTML page instead of the Roblox file.
 2. Open it in **Roblox Studio** (**File → Open from File...** or double-click).
 3. Press **Play** (`F5`) to jump right in!
    - To test multiplayer locally: go to the **Test** tab → select **2 Players** → click **Start**.

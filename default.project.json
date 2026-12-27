@@ -1,0 +1,78 @@
+{
+  "name": "GlendaleMeteorMiners",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "$className": "Workspace",
+      "$properties": {
+        "FilteringEnabled": true,
+        "Gravity": 196.2,
+        "FallenPartsDestroyHeight": -200,
+        "StreamingEnabled": false
+      },
+      "GlendaleMap": {
+        "$path": "assets/GlendaleMap.rbxmx"
+      }
+    },
+    "Lighting": {
+      "$className": "Lighting",
+      "$properties": {
+        "TimeOfDay": "14:30:00",
+        "Brightness": 2.4,
+        "GlobalShadows": true,
+        "Technology": "ShadowMap",
+        "Ambient": [0.38, 0.38, 0.42],
+        "OutdoorAmbient": [0.54, 0.56, 0.62],
+        "ColorShift_Top": [1.0, 0.96, 0.88]
+      },
+      "CaliforniaSkyHaze": {
+        "$className": "Atmosphere",
+        "$properties": {
+          "Density": 0.24,
+          "Offset": 0.15,
+          "Color": [0.78, 0.89, 1.0],
+          "Decay": [0.68, 0.78, 0.92],
+          "Glare": 0.18,
+          "Haze": 1.1
+        }
+      }
+    },
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "$path": "src/ReplicatedStorage",
+      "Remotes": {
+        "$className": "Folder",
+        "MineHit": { "$className": "RemoteEvent" },
+        "FireBlaster": { "$className": "RemoteEvent" },
+        "ShopAction": { "$className": "RemoteEvent" },
+        "SpawnVehicle": { "$className": "RemoteEvent" },
+        "BossAlert": { "$className": "RemoteEvent" },
+        "VehicleFire": { "$className": "RemoteEvent" },
+        "VisualFX": { "$className": "RemoteEvent" }
+      }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "$path": "src/ServerScriptService"
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "$path": "src/StarterPlayerScripts"
+      },
+      "StarterCharacterScripts": {
+        "$className": "StarterCharacterScripts"
+      }
+    },
+    "StarterGui": {
+      "$className": "StarterGui"
+    },
+    "StarterPack": {
+      "$className": "StarterPack"
+    },
+    "SoundService": {
+      "$className": "SoundService"
+    }
+  }
+}

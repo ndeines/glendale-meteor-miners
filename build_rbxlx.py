@@ -63,7 +63,7 @@ _ref_counter = 0
 def next_ref():
     global _ref_counter
     _ref_counter += 1
-    return f"RBX_{_ref_counter:06X}"
+    return f"RBX{_ref_counter:08X}"
 
 
 def color3uint8(r, g, b):
@@ -219,7 +219,7 @@ def add_surface_sign(part, text, bg_rgb=(24, 34, 58), text_rgb=(255, 235, 95), f
             f'<string name="Text">{escape(text)}</string>',
             '<bool name="TextScaled">true</bool>',
             '<bool name="TextWrapped">true</bool>',
-            '<token name="Font">4</token>',  # SourceSansBold (universally supported token)
+            '<Font name="FontFace"><Family><url>rbxasset://fonts/families/FredokaOne.json</url></Family><Weight>400</Weight><Style>Normal</Style></Font>',
         ],
     )
     sg.add(lbl)
@@ -863,8 +863,35 @@ def make_script_node(cls_name, name, rel_path):
     return XmlNode(cls_name, name, props)
 
 
+def build_map_model():
+    """Exports the 3D GlendaleMap Folder as assets/GlendaleMap.rbxmx for Rojo."""
+    dummy_parent = XmlNode("Workspace", "Dummy")
+    build_glendale_map(dummy_parent)
+    gmap_node = dummy_parent.children[0]
+
+    os.makedirs(os.path.join(ROOT_DIR, "assets"), exist_ok=True)
+    map_file = os.path.join(ROOT_DIR, "assets", "GlendaleMap.rbxmx")
+    xml_parts = [
+        '<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" '
+        'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" '
+        'xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">',
+        '\t<Meta name="ExplicitAutoJoints">true</Meta>',
+        "\t<External>null</External>",
+        "\t<External>nil</External>",
+        gmap_node.render(indent=1),
+        "</roblox>\n",
+    ]
+    content = "\n".join(xml_parts)
+    with open(map_file, "w", encoding="utf-8") as f:
+        f.write(content)
+    print(f"Generated {map_file} ({len(content):,} bytes)")
+
+
 def build_place():
-    # Services
+    # Export modular 3D map model for Rojo
+    build_map_model()
+
+    # Standalone fallback place build (prefer `rojo build` when Rojo is installed)
     ws_cam_ref = next_ref()
     ws = XmlNode(
         "Workspace",
@@ -894,7 +921,7 @@ def build_place():
         "Lighting",
         "Lighting",
         [
-            '<float name="ClockTime">14.5</float>',
+            '<string name="TimeOfDay">14:30:00</string>',
             '<float name="Brightness">2.4</float>',
             '<Color3 name="Ambient"><R>0.38</R><G>0.38</G><B>0.42</B></Color3>',
             '<Color3 name="OutdoorAmbient"><R>0.54</R><G>0.56</G><B>0.62</B></Color3>',
@@ -929,18 +956,18 @@ def build_place():
     sss = XmlNode("ServerScriptService", "ServerScriptService")
     sss.add(make_script_node("ModuleScript", "PlayerState", "ServerScriptService/PlayerState.lua"))
     sss.add(make_script_node("ModuleScript", "CombatBridge", "ServerScriptService/CombatBridge.lua"))
-    sss.add(make_script_node("Script", "PlayerDataManager", "ServerScriptService/PlayerDataManager.lua"))
-    sss.add(make_script_node("Script", "ToolManager", "ServerScriptService/ToolManager.lua"))
-    sss.add(make_script_node("Script", "MeteorManager", "ServerScriptService/MeteorManager.lua"))
-    sss.add(make_script_node("Script", "SlimeBattleManager", "ServerScriptService/SlimeBattleManager.lua"))
-    sss.add(make_script_node("Script", "VehicleManager", "ServerScriptService/VehicleManager.lua"))
+    sss.add(make_script_node("Script", "PlayerDataManager", "ServerScriptService/PlayerDataManager.server.lua"))
+    sss.add(make_script_node("Script", "ToolManager", "ServerScriptService/ToolManager.server.lua"))
+    sss.add(make_script_node("Script", "MeteorManager", "ServerScriptService/MeteorManager.server.lua"))
+    sss.add(make_script_node("Script", "SlimeBattleManager", "ServerScriptService/SlimeBattleManager.server.lua"))
+    sss.add(make_script_node("Script", "VehicleManager", "ServerScriptService/VehicleManager.server.lua"))
 
     # StarterPlayer -> StarterPlayerScripts
     sp = XmlNode("StarterPlayer", "StarterPlayer")
     sps = sp.add(XmlNode("StarterPlayerScripts", "StarterPlayerScripts"))
-    sps.add(make_script_node("LocalScript", "ClientHUDAndShop", "StarterPlayerScripts/ClientHUDAndShop.lua"))
-    sps.add(make_script_node("LocalScript", "VehicleController", "StarterPlayerScripts/VehicleController.lua"))
-    sps.add(make_script_node("LocalScript", "ToolClient", "StarterPlayerScripts/ToolClient.lua"))
+    sps.add(make_script_node("LocalScript", "ClientHUDAndShop", "StarterPlayerScripts/ClientHUDAndShop.client.lua"))
+    sps.add(make_script_node("LocalScript", "VehicleController", "StarterPlayerScripts/VehicleController.client.lua"))
+    sps.add(make_script_node("LocalScript", "ToolClient", "StarterPlayerScripts/ToolClient.client.lua"))
     sp.add(XmlNode("StarterCharacterScripts", "StarterCharacterScripts"))
 
     # Standard empty services
@@ -952,6 +979,7 @@ def build_place():
         '<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" '
         'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" '
         'xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">',
+        '\t<Meta name="ExplicitAutoJoints">true</Meta>',
         "\t<External>null</External>",
         "\t<External>nil</External>",
     ]
