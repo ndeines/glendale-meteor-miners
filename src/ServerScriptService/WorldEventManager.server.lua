@@ -22,13 +22,18 @@ local currentEventInfo = nil
 
 Players.PlayerAdded:Connect(function(player)
 	task.delay(2, function()
-		if currentEventInfo and player.Parent == Players then
-			WorldEvent:FireClient(player, "Start", currentEventInfo)
+		if player.Parent == Players then
+			if currentEventInfo then
+				WorldEvent:FireClient(player, "Start", currentEventInfo)
+			end
+			if CombatBridge.SendBossStatusTo then
+				CombatBridge.SendBossStatusTo(player)
+			end
 		end
 	end)
 end)
 
--- Lightweight 10-part Alien Mothership UFO (only exists during Alien Invasion!)
+-- Lightweight 8-part Alien Mothership UFO (only exists during Alien Invasion!)
 local function spawnMothership()
 	local ufo = Instance.new("Model")
 	ufo.Name = "AlienMothershipUFO"
@@ -49,16 +54,11 @@ local function spawnMothership()
 		return p
 	end
 
-	-- Main dark-metallic saucer hull
 	local hull = part("Hull", Vector3.new(10, 74, 74), Color3.fromRGB(28, 32, 42), Enum.Material.CorrodedMetal, Enum.PartType.Cylinder)
-	-- Upper command dome
 	local dome = part("Dome", Vector3.new(30, 18, 30), Color3.fromRGB(60, 245, 95), Enum.Material.Neon, Enum.PartType.Ball, 0.25)
-	-- Glowing acid-green underside ring
 	local ring = part("GlowRing", Vector3.new(3.5, 82, 82), Color3.fromRGB(80, 255, 90), Enum.Material.Neon, Enum.PartType.Cylinder, 0.15)
-	-- Tractor beam cone/column extending down toward Glendale
 	local beam = part("TractorBeam", Vector3.new(145, 22, 22), Color3.fromRGB(85, 255, 100), Enum.Material.Neon, Enum.PartType.Cylinder, 0.72)
 
-	-- 4 rotating rim pods
 	local pods = {}
 	for i = 1, 4 do
 		pods[i] = part("Pod" .. tostring(i), Vector3.new(8, 8, 8), Color3.fromRGB(140, 255, 75), Enum.Material.Neon, Enum.PartType.Ball)
@@ -66,8 +66,8 @@ local function spawnMothership()
 
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(95, 255, 90)
-	light.Brightness = 4
-	light.Range = 160
+	light.Brightness = 3.5
+	light.Range = 60
 	light.Parent = hull
 
 	ufo.PrimaryPart = hull
@@ -85,14 +85,19 @@ end
 
 local function positionMothership(ufoData, pos, spinAngle)
 	local baseCF = CFrame.new(pos)
-	ufoData.Hull.CFrame = baseCF * CFrame.Angles(0, 0, math.rad(90))
-	ufoData.Ring.CFrame = baseCF * CFrame.new(0, -2.5, 0) * CFrame.Angles(0, 0, math.rad(90))
-	ufoData.Dome.CFrame = baseCF * CFrame.new(0, 7, 0)
-	ufoData.Beam.CFrame = baseCF * CFrame.new(0, -76, 0) * CFrame.Angles(0, 0, math.rad(90))
+	local parts = { ufoData.Hull, ufoData.Ring, ufoData.Dome, ufoData.Beam }
+	local cframes = {
+		baseCF * CFrame.Angles(0, 0, math.rad(90)),
+		baseCF * CFrame.new(0, -2.5, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		baseCF * CFrame.new(0, 7, 0),
+		baseCF * CFrame.new(0, -76, 0) * CFrame.Angles(0, 0, math.rad(90)),
+	}
 	for i, pod in ipairs(ufoData.Pods) do
 		local a = spinAngle + (i - 1) * (math.pi / 2)
-		pod.CFrame = baseCF * CFrame.new(math.cos(a) * 39, -1, math.sin(a) * 39)
+		table.insert(parts, pod)
+		table.insert(cframes, baseCF * CFrame.new(math.cos(a) * 39, -1, math.sin(a) * 39))
 	end
+	workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
 local function runMeteorShower()
@@ -138,8 +143,9 @@ local function runAlienInvasion()
 	local ufoPos = Vector3.new(-350, 260, -40)
 	local spin = 0
 	local elapsed = 0
+	local stepAccum = 0
 
-	-- Smoothly animate Mothership gliding across Glendale from Mark Keppel to Nibley Park!
+	-- 20Hz BulkMoveTo Mothership glide across Glendale!
 	local conn
 	conn = RunService.Heartbeat:Connect(function(dt)
 		if not ufo.Model or not ufo.Model.Parent then
@@ -148,13 +154,15 @@ local function runAlienInvasion()
 		end
 		elapsed += dt
 		spin += dt * 1.4
+		stepAccum += dt
+		if stepAccum < 0.05 then return end
+		stepAccum = 0
+
 		local hoverY
 		if elapsed < 2.2 then
-			-- Warp-in descent
 			local a = elapsed / 2.2
 			hoverY = 260 - 115 * (1 - (1 - a) * (1 - a))
 		elseif elapsed > duration - 2.2 then
-			-- Warp-out ascent
 			local a = math.clamp((elapsed - (duration - 2.2)) / 2.2, 0, 1)
 			hoverY = 145 + 160 * (a * a)
 		else
@@ -166,15 +174,18 @@ local function runAlienInvasion()
 		positionMothership(ufo, ufoPos, spin)
 	end)
 
-	-- Beam down 2 waves of fresh Crater Monsters from the Mothership!
+	-- Pass LIVE ufoPos getter so tractor beams always shoot from the moving Mothership!
+	local function getLiveUfoPos()
+		return ufoPos
+	end
 	task.delay(2.5, function()
 		if CombatBridge.SpawnInvasionWave then
-			CombatBridge.SpawnInvasionWave(8, ufoPos)
+			CombatBridge.SpawnInvasionWave(8, getLiveUfoPos)
 		end
 	end)
 	task.delay(14, function()
 		if CombatBridge.SpawnInvasionWave then
-			CombatBridge.SpawnInvasionWave(6, ufoPos)
+			CombatBridge.SpawnInvasionWave(6, getLiveUfoPos)
 		end
 	end)
 
@@ -198,17 +209,19 @@ local function runDreadBossEvent()
 	if CombatBridge.SpawnDreadBoss then
 		CombatBridge.SpawnDreadBoss()
 	end
-	-- Wait until the Dread Titan is defeated (or max 180s failsafe)
 	local waited = 0
 	while CombatBridge.IsBossActive and CombatBridge.IsBossActive() and waited < 180 do
 		task.wait(2)
 		waited += 2
 	end
+	-- Cleanly despawn Boss on 180s timeout so banners & events never stack!
+	if CombatBridge.IsBossActive and CombatBridge.IsBossActive() and CombatBridge.DespawnDreadBoss then
+		CombatBridge.DespawnDreadBoss()
+	end
 end
 
 -- Main Coordinated Glendale World Event Loop!
 task.spawn(function()
-	-- Wait briefly for MeteorManager & SlimeBattleManager to register hooks
 	task.wait(18)
 
 	local cycleIndex = 1

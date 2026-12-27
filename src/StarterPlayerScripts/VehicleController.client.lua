@@ -1,6 +1,8 @@
--- VehicleController.lua (StarterPlayer/StarterPlayerScripts/VehicleController)
+-- VehicleController.client.lua (StarterPlayer/StarterPlayerScripts/VehicleController)
 -- Smooth, kid-friendly local driving controls (WASD/Arrows, Shift Boost, Click/F Blaster)
--- plus on-screen buttons for touch/tablet players!
+-- v5.1: Fixes on-screen BLAST button ground-aim bug (auto-aims forward/nearest monster!),
+-- moves driveBar above Roblox's hotbar (zero overlap!), responsive mobile UIScale,
+-- and adds Road Turbo FOV kick + momentum burst!
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,6 +11,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
 local mouse = player:GetMouse()
+local camera = workspace.CurrentCamera
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local VehicleFire = Remotes:WaitForChild("VehicleFire")
 
@@ -18,7 +21,6 @@ local boosting = false
 local roadTurboUntil = 0
 local boostPadList = {}
 
--- Cache Road Turbo Boost Pads once map loads
 task.spawn(function()
 	local gmap = workspace:WaitForChild("GlendaleMap", 15)
 	local roads = gmap and gmap:WaitForChild("Roads", 15)
@@ -32,19 +34,31 @@ task.spawn(function()
 	end
 end)
 
--- Sleek bottom Driving Controls Bar (only visible while driving!)
+-- Sleek Driving Controls Bar positioned cleanly ABOVE Roblox's bottom-center hotbar!
 local gui = Instance.new("ScreenGui")
 gui.Name = "VehicleControlsHUD"
 gui.ResetOnSpawn = false
 gui.Parent = player:WaitForChild("PlayerGui")
 
 local driveBar = Instance.new("Frame")
-driveBar.Size = UDim2.new(0, 460, 0, 62)
-driveBar.Position = UDim2.new(0.5, -230, 1, -76)
+driveBar.AnchorPoint = Vector2.new(0.5, 1)
+driveBar.Size = UDim2.new(0, 460, 0, 58)
+driveBar.Position = UDim2.new(0.5, 0, 1, -86)
 driveBar.BackgroundColor3 = Color3.fromRGB(20, 26, 44)
 driveBar.BackgroundTransparency = 0.12
 driveBar.Visible = false
 driveBar.Parent = gui
+
+local barScale = Instance.new("UIScale")
+barScale.Parent = driveBar
+local function updateBarScale()
+	local vp = camera and camera.ViewportSize or Vector2.new(1280, 720)
+	barScale.Scale = math.min(1, (vp.X - 24) / 480)
+end
+updateBarScale()
+if camera then
+	camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateBarScale)
+end
 
 local c = Instance.new("UICorner")
 c.CornerRadius = UDim.new(0, 16)
@@ -66,8 +80,8 @@ hintLbl.TextXAlignment = Enum.TextXAlignment.Left
 hintLbl.Parent = driveBar
 
 local fireBtn = Instance.new("TextButton")
-fireBtn.Size = UDim2.new(0, 96, 0, 42)
-fireBtn.Position = UDim2.new(0.58, 0, 0.5, -21)
+fireBtn.Size = UDim2.new(0, 96, 0, 40)
+fireBtn.Position = UDim2.new(0.58, 0, 0.5, -20)
 fireBtn.BackgroundColor3 = Color3.fromRGB(235, 75, 195)
 fireBtn.Text = "🫧 BLAST (F)"
 fireBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -79,8 +93,8 @@ fc.CornerRadius = UDim.new(0, 10)
 fc.Parent = fireBtn
 
 local boostBtn = Instance.new("TextButton")
-boostBtn.Size = UDim2.new(0, 90, 0, 42)
-boostBtn.Position = UDim2.new(0.80, 0, 0.5, -21)
+boostBtn.Size = UDim2.new(0, 90, 0, 40)
+boostBtn.Position = UDim2.new(0.80, 0, 0.5, -20)
 boostBtn.BackgroundColor3 = Color3.fromRGB(255, 165, 35)
 boostBtn.Text = "⚡ BOOST"
 boostBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -91,13 +105,48 @@ local bc = Instance.new("UICorner")
 bc.CornerRadius = UDim.new(0, 10)
 bc.Parent = boostBtn
 
-local function fireMountedCannon()
+-- Smart forward target finder for mobile/UI button clicks (never shoots into the ground under the button!)
+local function findForwardAimPos(chassis)
+	local origin = chassis.Position + Vector3.new(0, 3, 0)
+	local fwd = Vector3.new(chassis.CFrame.LookVector.X, 0, chassis.CFrame.LookVector.Z)
+	if fwd.Magnitude < 0.01 then fwd = Vector3.new(0, 0, -1) else fwd = fwd.Unit end
+
+	local monsters = workspace:FindFirstChild("SpaceMonsters")
+	local bestPos = nil
+	local bestDist = 165
+	if monsters then
+		for _, mob in ipairs(monsters:GetChildren()) do
+			local body = mob.PrimaryPart
+			if body and not mob:GetAttribute("Defeated") then
+				local toMob = body.Position - origin
+				local dist = toMob.Magnitude
+				if dist < bestDist and dist > 4 then
+					local flatDir = Vector3.new(toMob.X, 0, toMob.Z)
+					if flatDir.Magnitude > 0.1 and flatDir.Unit:Dot(fwd) > 0.35 then
+						bestDist = dist
+						bestPos = body.Position
+					end
+				end
+			end
+		end
+	end
+	return bestPos or (origin + fwd * 110)
+end
+
+local function fireMountedCannon(fromButton)
 	if not currentModel or not currentModel.PrimaryPart then return end
-	local aimPos = mouse.Hit and mouse.Hit.Position or (currentModel.PrimaryPart.Position + currentModel.PrimaryPart.CFrame.LookVector * 80)
+	local aimPos
+	if fromButton then
+		aimPos = findForwardAimPos(currentModel.PrimaryPart)
+	else
+		aimPos = mouse.Hit and mouse.Hit.Position or findForwardAimPos(currentModel.PrimaryPart)
+	end
 	VehicleFire:FireServer(aimPos)
 end
 
-fireBtn.MouseButton1Click:Connect(fireMountedCannon)
+fireBtn.MouseButton1Click:Connect(function()
+	fireMountedCannon(true)
+end)
 boostBtn.MouseButton1Down:Connect(function() boosting = true end)
 boostBtn.MouseButton1Up:Connect(function() boosting = false end)
 boostBtn.MouseLeave:Connect(function() boosting = false end)
@@ -108,8 +157,10 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 
 	if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
 		boosting = true
-	elseif input.KeyCode == Enum.KeyCode.F or input.UserInputType == Enum.UserInputType.MouseButton1 then
-		fireMountedCannon()
+	elseif input.KeyCode == Enum.KeyCode.F then
+		fireMountedCannon(true)
+	elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
+		fireMountedCannon(false)
 	end
 end)
 
@@ -138,6 +189,7 @@ local function hookCharacter(char)
 			currentModel = nil
 			boosting = false
 			roadTurboUntil = 0
+			if camera then camera.FieldOfView = 70 end
 			driveBar.Visible = false
 		end
 	end)
@@ -146,7 +198,7 @@ end
 if player.Character then hookCharacter(player.Character) end
 player.CharacterAdded:Connect(hookCharacter)
 
--- Smooth 60fps arcade vehicle drive loop with Road Turbo Boost Pads!
+-- Smooth 60fps arcade vehicle drive loop with Road Turbo Boost Pads & FOV kick!
 RunService.Heartbeat:Connect(function()
 	if not currentSeat or not currentModel or not currentModel.PrimaryPart then return end
 	local chassis = currentModel.PrimaryPart
@@ -160,7 +212,7 @@ RunService.Heartbeat:Connect(function()
 		if pad and pad.Parent then
 			local dx = cPos.X - pad.Position.X
 			local dz = cPos.Z - pad.Position.Z
-			if (dx * dx + dz * dz) <= 144 then -- within 12 studs
+			if (dx * dx + dz * dz) <= 144 then
 				roadTurboUntil = now + 2.5
 				break
 			end
@@ -178,6 +230,10 @@ RunService.Heartbeat:Connect(function()
 	local speed = boosting and boostSpeed or maxSpeed
 	if turboActive then
 		speed = speed * 1.35
+		-- Keep gentle forward turbo momentum even if player briefly eases off W!
+		if math.abs(throttle) < 0.05 then
+			throttle = 0.75
+		end
 	end
 
 	local forward = chassis.CFrame.LookVector
@@ -191,9 +247,13 @@ RunService.Heartbeat:Connect(function()
 	local targetVel = flatForward * (throttle * speed)
 	lv.VectorVelocity = lv.VectorVelocity:Lerp(targetVel, 0.22)
 
-	-- Reverse steering feels natural when backing up
 	local turnSign = throttle < -0.1 and 1 or -1
 	av.AngularVelocity = Vector3.new(0, steer * turnSpeed * turnSign, 0)
+
+	if camera then
+		local targetFov = turboActive and 80 or (boosting and math.abs(throttle) > 0.1 and 75 or 70)
+		camera.FieldOfView = camera.FieldOfView + (targetFov - camera.FieldOfView) * 0.12
+	end
 
 	if turboActive then
 		boostBtn.BackgroundColor3 = Color3.fromRGB(45, 225, 255)

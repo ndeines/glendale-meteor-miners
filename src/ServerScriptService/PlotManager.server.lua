@@ -1,7 +1,8 @@
 -- PlotManager.server.lua (ServerScriptService/PlotManager)
 -- Manages 6 performance-safe Personal HQ Refinery Plots around Brand Blvd HQ!
--- Zero loose physics conveyor parts — uses evolving anchored refinery towers,
--- a glowing Vault Collector Pad, a blue Plot Upgrade Pad, and 1-3 CFrame-orbiting drones.
+-- v5.1: All 6 plots face inward toward HQ Plaza, flush pads, debounced rebuilds,
+-- 7th+ player fallback passive income + auto-slot reassignment on leave,
+-- SellRings visible at Dropper Lv 0, and 20Hz BulkMoveTo drone orbiting!
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -13,37 +14,42 @@ local PlayerState = require(ServerScriptService:WaitForChild("PlayerState"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local VisualFX = Remotes:WaitForChild("VisualFX")
 
-local DEFAULT_PLOT_CENTERS = {
-	Vector3.new(-76, 0.5, 94),
-	Vector3.new(-30, 0.5, 94),
-	Vector3.new(30, 0.5, 94),
-	Vector3.new(76, 0.5, 94),
-	Vector3.new(-128, 0.5, 36),
-	Vector3.new(128, 0.5, 36),
+-- Each plot has an inward facing vector toward Brand Blvd HQ Plaza!
+local DEFAULT_PLOT_SPECS = {
+	{ Center = Vector3.new(-76, 0.56, 94),  Forward = Vector3.new(0, 0, -1), Right = Vector3.new(1, 0, 0) },  -- Faces North into HQ
+	{ Center = Vector3.new(-30, 0.56, 94),  Forward = Vector3.new(0, 0, -1), Right = Vector3.new(1, 0, 0) },  -- Faces North into HQ
+	{ Center = Vector3.new(30,  0.56, 94),  Forward = Vector3.new(0, 0, -1), Right = Vector3.new(1, 0, 0) },  -- Faces North into HQ
+	{ Center = Vector3.new(76,  0.56, 94),  Forward = Vector3.new(0, 0, -1), Right = Vector3.new(1, 0, 0) },  -- Faces North into HQ
+	{ Center = Vector3.new(-128, 0.56, 36), Forward = Vector3.new(1, 0, 0),  Right = Vector3.new(0, 0, 1) },  -- Faces East into HQ
+	{ Center = Vector3.new(128,  0.56, 36), Forward = Vector3.new(-1, 0, 0), Right = Vector3.new(0, 0, -1) }, -- Faces West into HQ
 }
 
 local plotsFolder = Instance.new("Folder")
 plotsFolder.Name = "ActiveRefineryPlots"
 plotsFolder.Parent = workspace
 
--- Resolve plot centers from the map if built, otherwise use fallback coordinates
 local plotSlots = {}
 do
 	local mapFolder = workspace:WaitForChild("GlendaleMap", 10)
 	local hqFolder = mapFolder and mapFolder:FindFirstChild("BrandBlvdHQ")
 	local refFolder = hqFolder and hqFolder:FindFirstChild("RefineryPlots")
 	for i = 1, 6 do
+		local spec = DEFAULT_PLOT_SPECS[i]
 		local basePart = refFolder and refFolder:FindFirstChild("Plot_" .. tostring(i))
-		local center = basePart and Vector3.new(basePart.Position.X, 0.55, basePart.Position.Z) or DEFAULT_PLOT_CENTERS[i]
+		local center = basePart and Vector3.new(basePart.Position.X, basePart.Position.Y + basePart.Size.Y * 0.5, basePart.Position.Z) or spec.Center
 		plotSlots[i] = {
 			Index = i,
 			Center = center,
+			Forward = spec.Forward,
+			Right = spec.Right,
 			Owner = nil,
 			Model = nil,
 			VaultLabel = nil,
 			StatsLabel = nil,
-			VaultPos = center + Vector3.new(-9, 0.8, 7),
+			VaultPos = center + spec.Forward * 8.5 - spec.Right * 8.5,
+			TowerPos = center - spec.Forward * 1.5,
 			Drones = {},
+			RebuildQueued = false,
 		}
 	end
 end
@@ -82,7 +88,7 @@ local function makeBillboard(parent, offset, size, titleText, titleColor, subTex
 	bb.Size = size or UDim2.new(0, 175, 0, 52)
 	bb.StudsOffset = offset or Vector3.new(0, 5, 0)
 	bb.AlwaysOnTop = false
-	bb.MaxDistance = 120
+	bb.MaxDistance = 115
 	bb.Parent = parent
 
 	local frame = Instance.new("Frame")
@@ -141,6 +147,8 @@ local function rebuildPlotVisuals(slot)
 	if not profile then return end
 
 	local c = slot.Center
+	local fwd = slot.Forward
+	local rgt = slot.Right
 	local dropLv = profile.PlotDropperLevel or 0
 	local sellLv = profile.PlotSellLevel or 0
 	local droneLv = profile.PlotDroneLevel or 0
@@ -151,7 +159,6 @@ local function rebuildPlotVisuals(slot)
 	model.Parent = plotsFolder
 	slot.Model = model
 
-	-- Color theme escalates with dropper tier
 	local accentColor = Color3.fromRGB(70, 205, 255)
 	if dropLv >= 8 then
 		accentColor = Color3.fromRGB(255, 215, 65)
@@ -161,11 +168,12 @@ local function rebuildPlotVisuals(slot)
 		accentColor = Color3.fromRGB(85, 245, 145)
 	end
 
-	-- Owner Signpost at back-center of plot
+	-- Owner Signpost at back-center of plot (facing HQ Plaza!)
+	local signPos = c - fwd * 11.5 + Vector3.new(0, 4.25, 0)
 	local signPost = makeAnchoredPart(
 		"SignPost",
 		Vector3.new(1.1, 8.5, 1.1),
-		CFrame.new(c + Vector3.new(0, 4.25, -11.5)),
+		CFrame.new(signPos),
 		Color3.fromRGB(52, 60, 76),
 		Enum.Material.Metal,
 		Enum.PartType.Block,
@@ -186,11 +194,12 @@ local function rebuildPlotVisuals(slot)
 	)
 	slot.StatsLabel = statsLbl
 
-	-- Central Refinery Extractor Tower (scales visibly from Lv 0 pad up to Lv 10 Cosmic Spire!)
-	local towerBase = makeAnchoredPart(
+	-- Central Refinery Extractor Tower
+	slot.TowerPos = c - fwd * 1.8
+	makeAnchoredPart(
 		"RefineryPedestal",
 		Vector3.new(10, 1.4, 10),
-		CFrame.new(c + Vector3.new(0, 0.7, -2)),
+		CFrame.new(slot.TowerPos + Vector3.new(0, 0.7, 0)),
 		Color3.fromRGB(48, 56, 72),
 		Enum.Material.Metal,
 		Enum.PartType.Block,
@@ -198,12 +207,13 @@ local function rebuildPlotVisuals(slot)
 		true
 	)
 
+	local towerHeight = dropLv == 0 and 2.5 or (4.5 + dropLv * 1.45)
+
 	if dropLv == 0 then
-		-- Starter blueprint hologram ring inviting player to build!
 		makeAnchoredPart(
 			"BlueprintCore",
 			Vector3.new(4.2, 0.6, 4.2),
-			CFrame.new(c + Vector3.new(0, 1.7, -2)),
+			CFrame.new(slot.TowerPos + Vector3.new(0, 1.7, 0)),
 			Color3.fromRGB(65, 195, 255),
 			Enum.Material.Neon,
 			Enum.PartType.Block,
@@ -211,11 +221,10 @@ local function rebuildPlotVisuals(slot)
 			false
 		)
 	else
-		local towerHeight = 4.5 + dropLv * 1.45
 		makeAnchoredPart(
 			"ExtractorColumn",
 			Vector3.new(4.8, towerHeight, 4.8),
-			CFrame.new(c + Vector3.new(0, 1.4 + towerHeight * 0.5, -2)),
+			CFrame.new(slot.TowerPos + Vector3.new(0, 1.4 + towerHeight * 0.5, 0)),
 			Color3.fromRGB(36, 44, 62),
 			Enum.Material.Metal,
 			Enum.PartType.Block,
@@ -226,7 +235,7 @@ local function rebuildPlotVisuals(slot)
 		local corePart = makeAnchoredPart(
 			"EnergyCore",
 			Vector3.new(2.6, coreHeight, 5.2),
-			CFrame.new(c + Vector3.new(0, 1.6 + coreHeight * 0.5, -2)),
+			CFrame.new(slot.TowerPos + Vector3.new(0, 1.6 + coreHeight * 0.5, 0)),
 			accentColor,
 			Enum.Material.Neon,
 			Enum.PartType.Block,
@@ -236,31 +245,14 @@ local function rebuildPlotVisuals(slot)
 		local light = Instance.new("PointLight")
 		light.Color = accentColor
 		light.Range = 18
-		light.Brightness = 1.6
+		light.Brightness = 1.5
 		light.Parent = corePart
 
-		-- Add glowing refinery rings based on Sell Multiplier level!
-		local ringCount = math.min(4, math.ceil(sellLv / 2.5))
-		for r = 1, ringCount do
-			local ry = 2.5 + r * (towerHeight / (ringCount + 1))
-			makeAnchoredPart(
-				"SellRing_" .. tostring(r),
-				Vector3.new(6.8, 0.55, 6.8),
-				CFrame.new(c + Vector3.new(0, ry, -2)),
-				Color3.fromRGB(255, 215, 70),
-				Enum.Material.Neon,
-				Enum.PartType.Block,
-				model,
-				false
-			)
-		end
-
-		-- Crown crystal orb on Lv 6+ spires
 		if dropLv >= 6 then
 			makeAnchoredPart(
 				"SpireCrown",
 				Vector3.new(4.2, 4.2, 4.2),
-				CFrame.new(c + Vector3.new(0, 3.8 + towerHeight, -2)),
+				CFrame.new(slot.TowerPos + Vector3.new(0, 3.8 + towerHeight, 0)),
 				accentColor,
 				Enum.Material.Neon,
 				Enum.PartType.Ball,
@@ -270,11 +262,29 @@ local function rebuildPlotVisuals(slot)
 		end
 	end
 
-	-- Glowing Green VAULT COLLECTOR PAD (step or drive on to collect passive Cash!)
-	slot.VaultPos = c + Vector3.new(-8.5, 0.55, 8)
+	-- Glowing golden Sell Multiplier rings (visible even if Dropper Lv 0!)
+	if sellLv > 0 then
+		local ringCount = math.min(4, math.ceil(sellLv / 2.5))
+		for r = 1, ringCount do
+			local ry = dropLv == 0 and (1.6 + r * 0.65) or (2.5 + r * (towerHeight / (ringCount + 1)))
+			makeAnchoredPart(
+				"SellRing_" .. tostring(r),
+				Vector3.new(6.8, 0.5, 6.8),
+				CFrame.new(slot.TowerPos + Vector3.new(0, ry, 0)),
+				Color3.fromRGB(255, 215, 70),
+				Enum.Material.Neon,
+				Enum.PartType.Block,
+				model,
+				false
+			)
+		end
+	end
+
+	-- Front Pads facing HQ Plaza (flush on concrete base!)
+	slot.VaultPos = c + fwd * 8.5 - rgt * 8.5 + Vector3.new(0, 0.2, 0)
 	local vaultPad = makeAnchoredPart(
 		"VaultPad",
-		Vector3.new(9.5, 0.7, 9.5),
+		Vector3.new(9.5, 0.4, 9.5),
 		CFrame.new(slot.VaultPos),
 		Color3.fromRGB(45, 225, 110),
 		Enum.Material.Neon,
@@ -293,11 +303,10 @@ local function rebuildPlotVisuals(slot)
 	)
 	slot.VaultLabel = vaultSub
 
-	-- Glowing Blue UPGRADE PAD (step on to open Shop directly to Plot tab!)
-	local upgradePos = c + Vector3.new(8.5, 0.55, 8)
+	local upgradePos = c + fwd * 8.5 + rgt * 8.5 + Vector3.new(0, 0.2, 0)
 	local upgPad = makeAnchoredPart(
 		"PlotUpgradePad",
-		Vector3.new(9.5, 0.7, 9.5),
+		Vector3.new(9.5, 0.4, 9.5),
 		CFrame.new(upgradePos),
 		Color3.fromRGB(55, 175, 255),
 		Enum.Material.Neon,
@@ -316,7 +325,7 @@ local function rebuildPlotVisuals(slot)
 		Color3.fromRGB(235, 248, 255)
 	)
 
-	-- Lightweight Anchored Orbiting Drones (2 parts per drone, animated cleanly in Heartbeat!)
+	-- Lightweight Anchored Orbiting Drones (animated cleanly via 20Hz BulkMoveTo!)
 	if droneLv > 0 then
 		local dCfg = GameConfig.PlotDrones[droneLv]
 		local count = dCfg and dCfg.DroneCount or 1
@@ -326,7 +335,7 @@ local function rebuildPlotVisuals(slot)
 			local body = makeAnchoredPart(
 				"Drone_" .. tostring(i),
 				Vector3.new(2.2, 1.0, 2.2),
-				CFrame.new(c + Vector3.new(0, orbitY, -2)),
+				CFrame.new(slot.TowerPos + Vector3.new(0, orbitY, 0)),
 				Color3.fromRGB(240, 246, 255),
 				Enum.Material.SmoothPlastic,
 				Enum.PartType.Block,
@@ -354,9 +363,21 @@ local function rebuildPlotVisuals(slot)
 	end
 end
 
+local function queueRebuild(slot)
+	if slot.RebuildQueued then return end
+	slot.RebuildQueued = true
+	task.defer(function()
+		slot.RebuildQueued = false
+		if slot.Owner then
+			rebuildPlotVisuals(slot)
+		end
+	end)
+end
+
+local hookedPlotPlayers = {}
+
 local function assignPlot(player)
 	if playerSlotMap[player] then return end
-	-- Wait briefly for PlayerState.InitProfile
 	local tries = 0
 	while not PlayerState.Get(player) and tries < 25 and player.Parent do
 		task.wait(0.2)
@@ -371,22 +392,26 @@ local function assignPlot(player)
 			player:SetAttribute("PlotIndex", slot.Index)
 			rebuildPlotVisuals(slot)
 
-			-- Rebuild plot visuals whenever Plot upgrades or Rebirths change
-			local function onPlotChange()
-				if slot.Owner == player then
-					rebuildPlotVisuals(slot)
+			if not hookedPlotPlayers[player] then
+				hookedPlotPlayers[player] = true
+				local function onPlotChange()
+					local s = playerSlotMap[player]
+					if s and s.Owner == player then
+						queueRebuild(s)
+					end
 				end
+				player:GetAttributeChangedSignal("PlotDropperLevel"):Connect(onPlotChange)
+				player:GetAttributeChangedSignal("PlotSellLevel"):Connect(onPlotChange)
+				player:GetAttributeChangedSignal("PlotDroneLevel"):Connect(onPlotChange)
+				player:GetAttributeChangedSignal("Rebirths"):Connect(onPlotChange)
 			end
-			player:GetAttributeChangedSignal("PlotDropperLevel"):Connect(onPlotChange)
-			player:GetAttributeChangedSignal("PlotSellLevel"):Connect(onPlotChange)
-			player:GetAttributeChangedSignal("PlotDroneLevel"):Connect(onPlotChange)
-			player:GetAttributeChangedSignal("Rebirths"):Connect(onPlotChange)
 			return
 		end
 	end
 end
 
 local function releasePlot(player)
+	hookedPlotPlayers[player] = nil
 	local slot = playerSlotMap[player]
 	if not slot then return end
 	if slot.Model then
@@ -398,6 +423,14 @@ local function releasePlot(player)
 	slot.VaultLabel = nil
 	slot.StatsLabel = nil
 	playerSlotMap[player] = nil
+
+	-- Immediately assign freed slot to any 7th+ waiting player in the server!
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= player and p.Parent and not playerSlotMap[p] and PlayerState.Get(p) then
+			task.spawn(assignPlot, p)
+			break
+		end
+	end
 end
 
 Players.PlayerAdded:Connect(function(p)
@@ -408,14 +441,21 @@ for _, p in ipairs(Players:GetPlayers()) do
 	task.spawn(assignPlot, p)
 end
 
--- Smooth single-loop drone orbit animation (zero physics overhead!)
+-- Batched 20Hz BulkMoveTo drone orbit animation (cuts replication overhead 3x!)
 local orbitTime = 0
+local droneStepAccum = 0
 RunService.Heartbeat:Connect(function(dt)
 	orbitTime += dt * 1.4
+	droneStepAccum += dt
+	if droneStepAccum < 0.05 then return end
+	droneStepAccum = 0
+
+	local parts = {}
+	local cframes = {}
 	for _, slot in ipairs(plotSlots) do
 		if slot.Owner and #slot.Drones > 0 then
-			local cx = slot.Center.X
-			local cz = slot.Center.Z - 2
+			local cx = slot.TowerPos.X
+			local cz = slot.TowerPos.Z
 			for _, d in ipairs(slot.Drones) do
 				if d.Body and d.Body.Parent then
 					local a = orbitTime + d.AngleOffset
@@ -426,45 +466,47 @@ RunService.Heartbeat:Connect(function(dt)
 						cz + math.sin(a) * d.Radius
 					)
 					local cf = CFrame.new(pos) * CFrame.Angles(0, -a, 0)
-					d.Body.CFrame = cf
+					table.insert(parts, d.Body)
+					table.insert(cframes, cf)
 					if d.Glow and d.Glow.Parent then
-						d.Glow.CFrame = cf * CFrame.new(0, -0.5, 0)
+						table.insert(parts, d.Glow)
+						table.insert(cframes, cf * CFrame.new(0, -0.5, 0))
 					end
 				end
 			end
 		end
 	end
+	if #parts > 0 then
+		workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
+	end
 end)
 
--- Passive HQ Vault production loop (1s tick)
+-- Passive HQ Vault production loop (runs for ALL players — even 7th+ players without a physical plot!)
 task.spawn(function()
 	local tickCount = 0
 	while true do
 		task.wait(1.0)
 		tickCount += 1
-		for _, slot in ipairs(plotSlots) do
-			local player = slot.Owner
-			if player and player.Parent then
-				local profile = PlayerState.Get(player)
-				if profile then
-					local rate = PlayerState.GetPlotCashPerSec(player)
-					if rate > 0 then
-						local maxVault = math.max(5000, rate * 600)
-						profile.PlotVaultCash = math.min(maxVault, (profile.PlotVaultCash or 0) + rate)
-						player:SetAttribute("PlotVaultCash", math.floor(profile.PlotVaultCash))
-						if slot.VaultLabel and slot.VaultLabel.Parent then
-							slot.VaultLabel.Text = formatMoney(profile.PlotVaultCash)
-						end
-						-- Subtle periodic sparkle pulse at the extractor every 4s
-						if tickCount % 4 == 0 then
-							VisualFX:FireClient(player, "MineSparks", {
-								Position = slot.Center + Vector3.new(0, 4.5, -2),
-								Color = Color3.fromRGB(95, 255, 145),
-							})
-						end
-					elseif slot.VaultLabel and slot.VaultLabel.Parent then
-						slot.VaultLabel.Text = "$0 (Buy Dropper!)"
+		for _, player in ipairs(Players:GetPlayers()) do
+			local profile = PlayerState.Get(player)
+			if profile then
+				local slot = playerSlotMap[player]
+				local rate = PlayerState.GetPlotCashPerSec(player)
+				if rate > 0 then
+					local maxVault = math.max(5000, rate * 600)
+					profile.PlotVaultCash = math.min(maxVault, (profile.PlotVaultCash or 0) + rate)
+					player:SetAttribute("PlotVaultCash", math.floor(profile.PlotVaultCash))
+					if slot and slot.VaultLabel and slot.VaultLabel.Parent then
+						slot.VaultLabel.Text = formatMoney(profile.PlotVaultCash)
 					end
+					if slot and tickCount % 4 == 0 then
+						VisualFX:FireClient(player, "MineSparks", {
+							Position = slot.TowerPos + Vector3.new(0, 4.5, 0),
+							Color = Color3.fromRGB(95, 255, 145),
+						})
+					end
+				elseif slot and slot.VaultLabel and slot.VaultLabel.Parent then
+					slot.VaultLabel.Text = "$0 (Buy Dropper!)"
 				end
 			end
 		end
@@ -491,7 +533,7 @@ task.spawn(function()
 							if slot.VaultLabel and slot.VaultLabel.Parent then
 								slot.VaultLabel.Text = "$0"
 							end
-							VisualFX:FireAllClients("MeteorBurst", {
+							VisualFX:FireClient(player, "MeteorBurst", {
 								Position = slot.VaultPos + Vector3.new(0, 2, 0),
 								Color = Color3.fromRGB(70, 240, 120),
 								Size = 9,

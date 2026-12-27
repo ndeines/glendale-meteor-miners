@@ -1,6 +1,7 @@
 -- PlayerDataManager.server.lua (ServerScriptService/PlayerDataManager)
--- Sets up leaderstats (Cash $ & Meteors), safe DataStore saving, Shop purchases
--- (Vehicles, Backpacks, Drills, Blasters, Leashes), HQ Sell Pad, and HQ Teleport.
+-- Sets up leaderstats (Cash $, Rebirths, Meteors), safe DataStore saving (never wipes on load error!),
+-- sequential Plot upgrades, Drone prerequisite guard, comma-formatted toasts, HQ Sell Pad,
+-- and smart HQ Teleport (brings your vehicle with you so you keep +25% Drive-In bonus!).
 
 local Players = game:GetService("Players")
 local DataStoreService = game:GetService("DataStoreService")
@@ -19,15 +20,25 @@ pcall(function()
 	dataStore = DataStoreService:GetDataStore(DATA_STORE_NAME)
 end)
 
+local formatCash = PlayerState.FormatCash
+
+-- Returns (loadSucceeded, savedTableOrNil)
 local function loadSavedData(player)
-	if not dataStore then return nil end
+	if not dataStore then
+		-- Studio without API Services enabled: treat as local session (allowed cleanly)
+		return true, nil
+	end
 	local ok, result = pcall(function()
 		return dataStore:GetAsync("Player_" .. tostring(player.UserId))
 	end)
-	if ok and type(result) == "table" then
-		return result
+	if not ok then
+		warn("[PlayerDataManager] DataStore load failed for " .. player.Name .. ": " .. tostring(result))
+		return false, nil
 	end
-	return nil
+	if type(result) == "table" then
+		return true, result
+	end
+	return true, nil
 end
 
 local function savePlayerData(player)
@@ -37,6 +48,17 @@ local function savePlayerData(player)
 	pcall(function()
 		dataStore:SetAsync("Player_" .. tostring(player.UserId), data)
 	end)
+end
+
+local function applyCharacterStats(player, character)
+	local hum = character:WaitForChild("Humanoid", 10)
+	if hum then
+		local p = PlayerState.Get(player)
+		hum.MaxHealth = 100
+		hum.Health = 100
+		hum.WalkSpeed = math.floor(20 * GameConfig.GetRebirthSpeedBonus(p and p.Rebirths or 0))
+		hum.JumpPower = 54
+	end
 end
 
 local function onPlayerAdded(player)
@@ -59,19 +81,26 @@ local function onPlayerAdded(player)
 	meteorsVal.Value = 0
 	meteorsVal.Parent = ls
 
-	local saved = loadSavedData(player)
-	local profile = PlayerState.InitProfile(player, saved)
+	local loadOk, saved = loadSavedData(player)
+	-- Guard against player disconnecting while GetAsync yielded!
+	if not player.Parent then return end
+
+	PlayerState.InitProfile(player, saved, not loadOk)
+	if not loadOk then
+		task.delay(2.5, function()
+			if player.Parent then
+				ShopAction:FireClient(player, "Toast", "Warning: Could not reach Roblox Saves — your old save is protected and won't be overwritten!")
+			end
+		end)
+	end
 
 	player.CharacterAdded:Connect(function(character)
-		local hum = character:WaitForChild("Humanoid", 10)
-		if hum then
-			local p = PlayerState.Get(player) or profile
-			hum.MaxHealth = 100
-			hum.Health = 100
-			hum.WalkSpeed = math.floor(20 * GameConfig.GetRebirthSpeedBonus(p and p.Rebirths or 0))
-			hum.JumpPower = 54
-		end
+		applyCharacterStats(player, character)
 	end)
+	-- Apply immediately if character already spawned while GetAsync yielded!
+	if player.Character then
+		task.spawn(applyCharacterStats, player, player.Character)
+	end
 end
 
 local function onPlayerRemoving(player)
@@ -129,7 +158,7 @@ ShopAction.OnServerEvent:Connect(function(player, action, itemId)
 			return
 		end
 		if profile.Cash < bp.Cost then
-			ShopAction:FireClient(player, "Toast", "Need $" .. tostring(bp.Cost - profile.Cash) .. " more!")
+			ShopAction:FireClient(player, "Toast", "Need " .. formatCash(bp.Cost - profile.Cash) .. " more!")
 			return
 		end
 		profile.Cash -= bp.Cost
@@ -146,7 +175,7 @@ ShopAction.OnServerEvent:Connect(function(player, action, itemId)
 			return
 		end
 		if profile.Cash < drill.Cost then
-			ShopAction:FireClient(player, "Toast", "Need $" .. tostring(drill.Cost - profile.Cash) .. " more!")
+			ShopAction:FireClient(player, "Toast", "Need " .. formatCash(drill.Cost - profile.Cash) .. " more!")
 			return
 		end
 		profile.Cash -= drill.Cost
@@ -163,7 +192,7 @@ ShopAction.OnServerEvent:Connect(function(player, action, itemId)
 			return
 		end
 		if profile.Cash < blaster.Cost then
-			ShopAction:FireClient(player, "Toast", "Need $" .. tostring(blaster.Cost - profile.Cash) .. " more!")
+			ShopAction:FireClient(player, "Toast", "Need " .. formatCash(blaster.Cost - profile.Cash) .. " more!")
 			return
 		end
 		profile.Cash -= blaster.Cost
@@ -180,7 +209,7 @@ ShopAction.OnServerEvent:Connect(function(player, action, itemId)
 			return
 		end
 		if profile.Cash < leash.Cost then
-			ShopAction:FireClient(player, "Toast", "Need $" .. tostring(leash.Cost - profile.Cash) .. " more!")
+			ShopAction:FireClient(player, "Toast", "Need " .. formatCash(leash.Cost - profile.Cash) .. " more!")
 			return
 		end
 		profile.Cash -= leash.Cost
@@ -200,7 +229,7 @@ ShopAction.OnServerEvent:Connect(function(player, action, itemId)
 			player:SetAttribute("RequestSpawnVehicle", os.clock())
 		else
 			if profile.Cash < vCfg.Cost then
-				ShopAction:FireClient(player, "Toast", "Need $" .. tostring(vCfg.Cost - profile.Cash) .. " more!")
+				ShopAction:FireClient(player, "Toast", "Need " .. formatCash(vCfg.Cost - profile.Cash) .. " more!")
 				return
 			end
 			profile.Cash -= vCfg.Cost
@@ -212,53 +241,55 @@ ShopAction.OnServerEvent:Connect(function(player, action, itemId)
 		end
 
 	elseif action == "BuyPlotDropper" then
-		local nextLevel = tonumber(itemId) or (profile.PlotDropperLevel + 1)
-		local cfg = GameConfig.PlotDroppers[nextLevel]
-		if not cfg then return end
-		if profile.PlotDropperLevel >= nextLevel then
-			ShopAction:FireClient(player, "Toast", "Already upgraded past this Auto-Dropper!")
+		-- Strict sequential upgrade check (prevents remote skip exploit!)
+		local expectedNext = profile.PlotDropperLevel + 1
+		local cfg = GameConfig.PlotDroppers[expectedNext]
+		if not cfg then
+			ShopAction:FireClient(player, "Toast", "Auto-Dropper is already maxed out!")
 			return
 		end
 		if profile.Cash < cfg.Cost then
-			ShopAction:FireClient(player, "Toast", "Need $" .. tostring(cfg.Cost - profile.Cash) .. " more!")
+			ShopAction:FireClient(player, "Toast", "Need " .. formatCash(cfg.Cost - profile.Cash) .. " more!")
 			return
 		end
 		profile.Cash -= cfg.Cost
-		profile.PlotDropperLevel = nextLevel
+		profile.PlotDropperLevel = expectedNext
 		PlayerState.SyncAttributes(player)
-		ShopAction:FireClient(player, "Toast", "HQ Plot upgraded to " .. cfg.Name .. " ($" .. tostring(PlayerState.GetPlotCashPerSec(player)) .. "/sec)!")
+		ShopAction:FireClient(player, "Toast", "HQ Plot upgraded to " .. cfg.Name .. " (" .. formatCash(PlayerState.GetPlotCashPerSec(player)) .. "/sec)!")
 
 	elseif action == "BuyPlotSell" then
-		local nextLevel = tonumber(itemId) or (profile.PlotSellLevel + 1)
-		local cfg = GameConfig.PlotSellMults[nextLevel]
-		if not cfg then return end
-		if profile.PlotSellLevel >= nextLevel then
-			ShopAction:FireClient(player, "Toast", "Already upgraded past this Sell Multiplier!")
+		local expectedNext = profile.PlotSellLevel + 1
+		local cfg = GameConfig.PlotSellMults[expectedNext]
+		if not cfg then
+			ShopAction:FireClient(player, "Toast", "HQ Sell Multiplier is already maxed out!")
 			return
 		end
 		if profile.Cash < cfg.Cost then
-			ShopAction:FireClient(player, "Toast", "Need $" .. tostring(cfg.Cost - profile.Cash) .. " more!")
+			ShopAction:FireClient(player, "Toast", "Need " .. formatCash(cfg.Cost - profile.Cash) .. " more!")
 			return
 		end
 		profile.Cash -= cfg.Cost
-		profile.PlotSellLevel = nextLevel
+		profile.PlotSellLevel = expectedNext
 		PlayerState.SyncAttributes(player)
 		ShopAction:FireClient(player, "Toast", "HQ Sell Multiplier upgraded to " .. string.format("%.2fx", cfg.Mult) .. "!")
 
 	elseif action == "BuyPlotDrone" then
-		local nextLevel = tonumber(itemId) or (profile.PlotDroneLevel + 1)
-		local cfg = GameConfig.PlotDrones[nextLevel]
-		if not cfg then return end
-		if profile.PlotDroneLevel >= nextLevel then
-			ShopAction:FireClient(player, "Toast", "Already upgraded past this Drone tier!")
+		if profile.PlotDropperLevel <= 0 then
+			ShopAction:FireClient(player, "Toast", "Build Auto-Dropper LV 1 first so your Drones have Vault Cash to boost!")
+			return
+		end
+		local expectedNext = profile.PlotDroneLevel + 1
+		local cfg = GameConfig.PlotDrones[expectedNext]
+		if not cfg then
+			ShopAction:FireClient(player, "Toast", "Orbiting Drones are already maxed out!")
 			return
 		end
 		if profile.Cash < cfg.Cost then
-			ShopAction:FireClient(player, "Toast", "Need $" .. tostring(cfg.Cost - profile.Cash) .. " more!")
+			ShopAction:FireClient(player, "Toast", "Need " .. formatCash(cfg.Cost - profile.Cash) .. " more!")
 			return
 		end
 		profile.Cash -= cfg.Cost
-		profile.PlotDroneLevel = nextLevel
+		profile.PlotDroneLevel = expectedNext
 		PlayerState.SyncAttributes(player)
 		ShopAction:FireClient(player, "Toast", "Launched " .. cfg.Name .. " on your HQ Refinery Plot!")
 
@@ -273,7 +304,7 @@ ShopAction.OnServerEvent:Connect(function(player, action, itemId)
 		local hrp = char and char:FindFirstChild("HumanoidRootPart")
 		local pos = hrp and (hrp.Position + Vector3.new(0, 3, 0)) or Vector3.new(0, 6, 40)
 		PlayerState.AddCredits(player, amt, pos, "HQ Refinery Vault!", true)
-		ShopAction:FireClient(player, "Toast", "Collected $" .. tostring(amt) .. " from your HQ Refinery Vault!")
+		ShopAction:FireClient(player, "Toast", "Collected " .. formatCash(amt) .. " from your HQ Refinery Vault!")
 
 	elseif action == "PerformRebirth" then
 		local prevRebirths = profile.Rebirths
@@ -282,14 +313,13 @@ ShopAction.OnServerEvent:Connect(function(player, action, itemId)
 			ShopAction:FireClient(player, "Toast", msg)
 			return
 		end
-		-- Return walked dogs if leash level reset (Rebirth 1)
 		if prevRebirths < 1 then
 			player:SetAttribute("RequestReturnDogs", os.clock())
 		end
 		local char = player.Character
 		local hrp = char and char:FindFirstChild("HumanoidRootPart")
 		if hrp then
-			VisualFX:FireAllClients("MeteorBurst", {
+			VisualFX:FireClient(player, "MeteorBurst", {
 				Position = hrp.Position + Vector3.new(0, 4, 0),
 				Color = Color3.fromRGB(255, 220, 75),
 				Size = 26,
@@ -304,13 +334,27 @@ ShopAction.OnServerEvent:Connect(function(player, action, itemId)
 		local char = player.Character
 		local hrp = char and char:FindFirstChild("HumanoidRootPart")
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
-		if hum and hum.SeatPart then
-			hum.Sit = false
-			task.wait(0.08)
-		end
-		if hrp then
-			hrp.CFrame = CFrame.new(math.random(12, 34), 6, 36 + math.random(-10, 10))
-			ShopAction:FireClient(player, "Toast", "Teleported to Brand Blvd HQ! Visit your Refinery Plot or Sell Pad!")
+		-- Smart Teleport: if driving your own vehicle, bring the vehicle to HQ Plaza so you keep +25% Drive-In bonus!
+		if hum and hum.SeatPart and profile.ActiveVehicle and profile.ActiveVehicle.Parent and hum.SeatPart:IsDescendantOf(profile.ActiveVehicle) then
+			local vCfg = GameConfig.Vehicles[profile.EquippedVehicle]
+			local s = vCfg and vCfg.Scale or 1.2
+			local targetCF = CFrame.new(10 + math.random(-6, 6), 2.8 * s + 2.5, 42 + math.random(-8, 8)) * CFrame.Angles(0, math.rad(-90), 0)
+			profile.ActiveVehicle:PivotTo(targetCF)
+			local ch = profile.ActiveVehicle.PrimaryPart
+			if ch then
+				ch.AssemblyLinearVelocity = Vector3.zero
+				ch.AssemblyAngularVelocity = Vector3.zero
+			end
+			ShopAction:FireClient(player, "Toast", "Teleported your vehicle to HQ Plaza — roll onto the green Sell Pad (+25% bonus)!")
+		else
+			if hum and hum.SeatPart then
+				hum.Sit = false
+				task.wait(0.08)
+			end
+			if hrp then
+				hrp.CFrame = CFrame.new(math.random(12, 34), 6, 36 + math.random(-10, 10))
+				ShopAction:FireClient(player, "Toast", "Teleported to Brand Blvd HQ! Step onto the green Sell Pad!")
+			end
 		end
 	end
 end)

@@ -1,6 +1,8 @@
 -- PlayerState.lua (ServerScriptService/PlayerState)
 -- Shared server-side state table for Cash ($), Meteor Piece Cargo, Backpacks,
 -- Vehicles, Drills, Blasters, Leashes, HQ Refinery Plot Upgrades, and Cosmic Rebirths!
+-- v5.1: DataStore save-wipe guard, persists Vault & Cargo, optimized diff-sync attributes,
+-- auto-expiring Happy Pup badge, and clearer foot vs vehicle full-storage guidance.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local GameConfig = require(ReplicatedStorage:WaitForChild("GameConfig"))
@@ -9,7 +11,25 @@ local PlayerState = {}
 local profiles = {}
 local lastFullToast = {}
 
-function PlayerState.InitProfile(player, saved)
+local function formatCash(n)
+	local s = tostring(math.floor(n or 0))
+	while true do
+		local k
+		s, k = string.gsub(s, "^(-?%d+)(%d%d%d)", "%1,%2")
+		if k == 0 then break end
+	end
+	return "$" .. s
+end
+
+PlayerState.FormatCash = formatCash
+
+local function setAttrIfChanged(player, key, val)
+	if player:GetAttribute(key) ~= val then
+		player:SetAttribute(key, val)
+	end
+end
+
+function PlayerState.InitProfile(player, saved, saveBlocked)
 	local profile = {
 		Cash = GameConfig.StartingCash,
 		MeteorsMined = 0,
@@ -30,6 +50,7 @@ function PlayerState.InitProfile(player, saved)
 		InVehicleId = 0,
 		OwnedVehicles = {},
 		ActiveVehicle = nil,
+		SaveBlocked = saveBlocked == true,
 	}
 
 	if type(saved) == "table" then
@@ -38,6 +59,9 @@ function PlayerState.InitProfile(player, saved)
 		if type(saved.MeteorsMined) == "number" then profile.MeteorsMined = math.max(0, math.floor(saved.MeteorsMined)) end
 		if type(saved.MonstersDefeated) == "number" then profile.MonstersDefeated = math.max(0, math.floor(saved.MonstersDefeated)) end
 		if type(saved.Rebirths) == "number" then profile.Rebirths = math.max(0, math.floor(saved.Rebirths)) end
+		if type(saved.MeteorPieces) == "number" then profile.MeteorPieces = math.max(0, math.floor(saved.MeteorPieces)) end
+		if type(saved.CargoValue) == "number" then profile.CargoValue = math.max(0, math.floor(saved.CargoValue)) end
+		if type(saved.PlotVaultCash) == "number" then profile.PlotVaultCash = math.max(0, math.floor(saved.PlotVaultCash)) end
 		if type(saved.BackpackLevel) == "number" then
 			profile.BackpackLevel = math.clamp(math.floor(saved.BackpackLevel), 1, #GameConfig.Backpacks)
 		end
@@ -72,7 +96,7 @@ function PlayerState.InitProfile(player, saved)
 	end
 
 	profiles[player] = profile
-	player:SetAttribute("WalkingDogs", 0)
+	setAttrIfChanged(player, "WalkingDogs", 0)
 	PlayerState.SyncAttributes(player)
 	return profile
 end
@@ -119,16 +143,24 @@ end
 function PlayerState.GrantHappyPupBuff(player)
 	local p = profiles[player]
 	if not p then return end
-	p.HappyPupUntil = os.clock() + 90
-	player:SetAttribute("HappyPupActive", true)
+	local expiresAt = os.clock() + 90
+	p.HappyPupUntil = expiresAt
+	setAttrIfChanged(player, "HappyPupActive", true)
+	-- Auto-clear stale HUD badge cleanly when the 90s buff expires!
+	task.delay(90.2, function()
+		local cur = profiles[player]
+		if cur and player.Parent and os.clock() >= (cur.HappyPupUntil or 0) then
+			setAttrIfChanged(player, "HappyPupActive", false)
+		end
+	end)
 end
 
 function PlayerState.HasHappyPupBuff(player)
 	local p = profiles[player]
 	if not p then return false end
 	local active = os.clock() < (p.HappyPupUntil or 0)
-	if not active and player:GetAttribute("HappyPupActive") then
-		player:SetAttribute("HappyPupActive", false)
+	if not active then
+		setAttrIfChanged(player, "HappyPupActive", false)
 	end
 	return active
 end
@@ -143,6 +175,12 @@ end
 function PlayerState.Remove(player)
 	local p = profiles[player]
 	if p and p.ActiveVehicle and p.ActiveVehicle.Parent then
+		-- Safely unsit any passengers before removing the vehicle!
+		for _, desc in ipairs(p.ActiveVehicle:GetDescendants()) do
+			if (desc:IsA("Seat") or desc:IsA("VehicleSeat")) and desc.Occupant then
+				desc.Occupant.Sit = false
+			end
+		end
 		p.ActiveVehicle:Destroy()
 	end
 	profiles[player] = nil
@@ -151,7 +189,7 @@ end
 
 function PlayerState.Serialize(player)
 	local p = profiles[player]
-	if not p then return nil end
+	if not p or p.SaveBlocked then return nil end
 	local ownedList = {}
 	for id, isOwned in pairs(p.OwnedVehicles) do
 		if isOwned then
@@ -163,6 +201,9 @@ function PlayerState.Serialize(player)
 		MeteorsMined = p.MeteorsMined,
 		MonstersDefeated = p.MonstersDefeated,
 		Rebirths = p.Rebirths,
+		MeteorPieces = p.MeteorPieces,
+		CargoValue = p.CargoValue,
+		PlotVaultCash = math.floor(p.PlotVaultCash or 0),
 		BackpackLevel = p.BackpackLevel,
 		DrillLevel = p.DrillLevel,
 		BlasterLevel = p.BlasterLevel,
@@ -180,22 +221,22 @@ function PlayerState.SyncAttributes(player)
 	if not p then return end
 
 	local maxCap = PlayerState.GetMaxStorage(player)
-	player:SetAttribute("Rebirths", p.Rebirths)
-	player:SetAttribute("BackpackLevel", p.BackpackLevel)
-	player:SetAttribute("DrillLevel", p.DrillLevel)
-	player:SetAttribute("BlasterLevel", p.BlasterLevel)
-	player:SetAttribute("LeashLevel", p.LeashLevel)
-	player:SetAttribute("PlotDropperLevel", p.PlotDropperLevel)
-	player:SetAttribute("PlotSellLevel", p.PlotSellLevel)
-	player:SetAttribute("PlotDroneLevel", p.PlotDroneLevel)
-	player:SetAttribute("PlotVaultCash", math.floor(p.PlotVaultCash or 0))
-	player:SetAttribute("PlotCashPerSec", PlayerState.GetPlotCashPerSec(player))
-	player:SetAttribute("EquippedVehicle", p.EquippedVehicle)
-	player:SetAttribute("InVehicleId", p.InVehicleId)
-	player:SetAttribute("MeteorPieces", p.MeteorPieces)
-	player:SetAttribute("CargoValue", p.CargoValue)
-	player:SetAttribute("MaxStorage", maxCap)
-	player:SetAttribute("HappyPupActive", os.clock() < (p.HappyPupUntil or 0))
+	setAttrIfChanged(player, "Rebirths", p.Rebirths)
+	setAttrIfChanged(player, "BackpackLevel", p.BackpackLevel)
+	setAttrIfChanged(player, "DrillLevel", p.DrillLevel)
+	setAttrIfChanged(player, "BlasterLevel", p.BlasterLevel)
+	setAttrIfChanged(player, "LeashLevel", p.LeashLevel)
+	setAttrIfChanged(player, "PlotDropperLevel", p.PlotDropperLevel)
+	setAttrIfChanged(player, "PlotSellLevel", p.PlotSellLevel)
+	setAttrIfChanged(player, "PlotDroneLevel", p.PlotDroneLevel)
+	setAttrIfChanged(player, "PlotVaultCash", math.floor(p.PlotVaultCash or 0))
+	setAttrIfChanged(player, "PlotCashPerSec", PlayerState.GetPlotCashPerSec(player))
+	setAttrIfChanged(player, "EquippedVehicle", p.EquippedVehicle)
+	setAttrIfChanged(player, "InVehicleId", p.InVehicleId)
+	setAttrIfChanged(player, "MeteorPieces", p.MeteorPieces)
+	setAttrIfChanged(player, "CargoValue", p.CargoValue)
+	setAttrIfChanged(player, "MaxStorage", maxCap)
+	setAttrIfChanged(player, "HappyPupActive", os.clock() < (p.HappyPupUntil or 0))
 
 	local ownedStr = ","
 	for id = 1, #GameConfig.Vehicles do
@@ -203,16 +244,16 @@ function PlayerState.SyncAttributes(player)
 			ownedStr = ownedStr .. tostring(id) .. ","
 		end
 	end
-	player:SetAttribute("OwnedVehicles", ownedStr)
+	setAttrIfChanged(player, "OwnedVehicles", ownedStr)
 
 	local ls = player:FindFirstChild("leaderstats")
 	if ls then
 		local c = ls:FindFirstChild("Cash")
-		if c then c.Value = p.Cash end
+		if c and c.Value ~= p.Cash then c.Value = p.Cash end
 		local r = ls:FindFirstChild("Rebirths")
-		if r then r.Value = p.Rebirths end
+		if r and r.Value ~= p.Rebirths then r.Value = p.Rebirths end
 		local m = ls:FindFirstChild("Meteors")
-		if m then m.Value = p.MeteorsMined end
+		if m and m.Value ~= p.MeteorsMined then m.Value = p.MeteorsMined end
 	end
 
 	-- Update glowing crystal fill inside active vehicle bed!
@@ -257,12 +298,21 @@ function PlayerState.AddMeteorPieces(player, pieceCount, valuePerPiece, popupPos
 	local shopAction = remotes and remotes:FindFirstChild("ShopAction")
 	local visualFX = remotes and remotes:FindFirstChild("VisualFX")
 
+	local fullMsg
+	if (p.InVehicleId or 0) > 0 then
+		fullMsg = "Cargo FULL (" .. tostring(p.MeteorPieces) .. "/" .. tostring(maxCap) .. ")! Drive to HQ Sell Pad (+25% Hauler Bonus)!"
+	elseif (p.EquippedVehicle or 0) > 0 then
+		fullMsg = "Storage FULL (" .. tostring(p.MeteorPieces) .. "/" .. tostring(maxCap) .. ")! Click GO TO HQ or spawn your ride to sell!"
+	else
+		fullMsg = "Backpack FULL (" .. tostring(p.MeteorPieces) .. "/" .. tostring(maxCap) .. ")! Walk or click GO TO HQ to sell at the green pad!"
+	end
+
 	if remaining <= 0 then
 		local now = os.clock()
-		if not lastFullToast[player] or (now - lastFullToast[player]) > 2.2 then
+		if not lastFullToast[player] or (now - lastFullToast[player]) > 2.4 then
 			lastFullToast[player] = now
 			if shopAction then
-				shopAction:FireClient(player, "Toast", "Storage FULL (" .. tostring(p.MeteorPieces) .. "/" .. tostring(maxCap) .. ")! Drive to HQ Sell Pad (+25% Hauler Bonus)!")
+				shopAction:FireClient(player, "Toast", fullMsg)
 			end
 		end
 		return 0, true
@@ -283,14 +333,14 @@ function PlayerState.AddMeteorPieces(player, pieceCount, valuePerPiece, popupPos
 	end
 	if justFilled and shopAction then
 		lastFullToast[player] = os.clock()
-		shopAction:FireClient(player, "Toast", "Storage FULL (" .. tostring(p.MeteorPieces) .. "/" .. tostring(maxCap) .. ")! Drive to HQ Sell Pad for a huge payday!")
+		shopAction:FireClient(player, "Toast", fullMsg)
 	end
 
 	return taken, justFilled
 end
 
 -- Sell all collected Meteor Pieces at Brand Blvd HQ Sell Pad!
--- Stacks: Plot Sell Multiplier x Drive-In Bonus (+25%) x Happy Pup Bonus (+20%) x Rebirth Cash Mult!
+-- Stacks: Plot Sell Multiplier x Drive-In Bonus (+25%) x Happy Pup Bonus (+20%) x Rebirth Cash Mult x R3+ Perk!
 function PlayerState.SellAllCargo(player, sellPos)
 	local p = profiles[player]
 	if not p or p.MeteorPieces <= 0 then return 0 end
@@ -317,12 +367,13 @@ function PlayerState.SellAllCargo(player, sellPos)
 	if isDriving then table.insert(tags, "+25% Drive-In") end
 	if pupActive then table.insert(tags, "+20% Pup Buff") end
 	if plotMult > 1 then table.insert(tags, string.format("%.2fx Plot", plotMult)) end
+	if r3Perk > 1 then table.insert(tags, "+25% R3+ Perk") end
 	local bonusStr = #tags > 0 and (" (" .. table.concat(tags, ", ") .. ")") or ""
 
 	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
 	local visualFX = remotes and remotes:FindFirstChild("VisualFX")
 	if visualFX then
-		visualFX:FireAllClients("MeteorBurst", {
+		visualFX:FireClient(player, "MeteorBurst", {
 			Position = sellPos or Vector3.new(64, 4, 22),
 			Color = Color3.fromRGB(70, 235, 115),
 			Size = 15,
@@ -343,11 +394,21 @@ function PlayerState.PerformRebirth(player)
 
 	local cost = GameConfig.GetRebirthCost(p.Rebirths)
 	if p.Cash < cost then
-		return false, "Need $" .. tostring(cost - p.Cash) .. " more to Rebirth!"
+		return false, "Need " .. formatCash(cost - p.Cash) .. " more to Rebirth!"
 	end
 
-	-- Remove active vehicle cleanly
+	-- Unsitting player & cleaning up active vehicle cleanly
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum and hum.SeatPart then
+		hum.Sit = false
+	end
 	if p.ActiveVehicle and p.ActiveVehicle.Parent then
+		for _, desc in ipairs(p.ActiveVehicle:GetDescendants()) do
+			if (desc:IsA("Seat") or desc:IsA("VehicleSeat")) and desc.Occupant then
+				desc.Occupant.Sit = false
+			end
+		end
 		p.ActiveVehicle:Destroy()
 	end
 	p.ActiveVehicle = nil
@@ -366,6 +427,7 @@ function PlayerState.PerformRebirth(player)
 	p.PlotSellLevel = 0
 	p.PlotDroneLevel = 0
 	p.PlotVaultCash = 0
+	p.HappyPupUntil = 0
 
 	-- Rebirth 2+ Perk: Keep Dog Leashes permanently across Rebirths!
 	if p.Rebirths < 2 then
@@ -373,14 +435,11 @@ function PlayerState.PerformRebirth(player)
 	end
 
 	-- Apply Rebirth 1+ permanent WalkSpeed bonus immediately!
-	local char = player.Character
-	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if hum then
 		hum.WalkSpeed = math.floor(20 * GameConfig.GetRebirthSpeedBonus(p.Rebirths))
 	end
 
 	PlayerState.SyncAttributes(player)
-	player:SetAttribute("RebirthCelebration", os.clock())
 	return true, string.format(
 		"COSMIC REBIRTH %d! Permanent %.2fx Cash & %.2fx Meteor Pieces unlocked!",
 		p.Rebirths,

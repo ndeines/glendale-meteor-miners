@@ -180,7 +180,7 @@ local function buildBlasterTool(level)
 	return tool
 end
 
-local function refreshPlayerTools(player)
+local function refreshPlayerTools(player, autoEquipDefault)
 	local profile = PlayerState.Get(player)
 	local tries = 0
 	while not profile and tries < 25 and player.Parent do
@@ -191,7 +191,20 @@ local function refreshPlayerTools(player)
 	if not profile then return end
 	local backpack = player:FindFirstChildOfClass("Backpack")
 	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if not backpack then return end
+
+	local prevEquippedKind = nil
+	if char then
+		for _, child in ipairs(char:GetChildren()) do
+			if child:IsA("Tool") then
+				local k = child:GetAttribute("ToolKind")
+				if k == "Drill" or k == "Blaster" then
+					prevEquippedKind = k
+				end
+			end
+		end
+	end
 
 	local function clearOld(container)
 		if not container then return end
@@ -205,8 +218,20 @@ local function refreshPlayerTools(player)
 	clearOld(backpack)
 	clearOld(char)
 
-	buildDrillTool(profile.DrillLevel).Parent = backpack
-	buildBlasterTool(profile.BlasterLevel).Parent = backpack
+	local drillTool = buildDrillTool(profile.DrillLevel)
+	drillTool.Parent = backpack
+	local blasterTool = buildBlasterTool(profile.BlasterLevel)
+	blasterTool.Parent = backpack
+
+	-- Auto-equip Drill on fresh spawn (if not driving), or restore whichever tool the kid was holding!
+	if hum and not hum.SeatPart then
+		local desired = prevEquippedKind or (autoEquipDefault and "Drill" or nil)
+		if desired == "Drill" then
+			pcall(function() hum:EquipTool(drillTool) end)
+		elseif desired == "Blaster" then
+			pcall(function() hum:EquipTool(blasterTool) end)
+		end
+	end
 end
 
 -- Lightweight 3-part evolving 3D Backpack worn on the player's back!
@@ -265,16 +290,16 @@ end
 local function hookPlayer(player)
 	player.CharacterAdded:Connect(function()
 		task.wait(0.25)
-		refreshPlayerTools(player)
+		refreshPlayerTools(player, true)
 		refreshBackpackVisual(player)
 	end)
 
 	player:GetAttributeChangedSignal("DrillLevel"):Connect(function()
-		refreshPlayerTools(player)
+		refreshPlayerTools(player, false)
 	end)
 
 	player:GetAttributeChangedSignal("BlasterLevel"):Connect(function()
-		refreshPlayerTools(player)
+		refreshPlayerTools(player, false)
 	end)
 
 	player:GetAttributeChangedSignal("BackpackLevel"):Connect(function()
@@ -284,7 +309,7 @@ local function hookPlayer(player)
 	if player.Character then
 		task.spawn(function()
 			task.wait(0.3)
-			refreshPlayerTools(player)
+			refreshPlayerTools(player, true)
 			refreshBackpackVisual(player)
 		end)
 	end

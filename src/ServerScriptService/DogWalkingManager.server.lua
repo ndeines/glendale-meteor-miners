@@ -1,9 +1,8 @@
 -- DogWalkingManager.server.lua (ServerScriptService/DogWalkingManager)
 -- Neighborhood Dog-Walking Side Game!
--- Friendly dogs wait in front yards of Glendale houses. Walk up (Press E / Tap) to clip
--- them onto your leash and earn steady Star Credits as you stroll around town
--- (with a 2x PARK BONUS in Nibley Park & Mark Keppel!).
--- Capped at 8 dogs/player with lightweight CFrame animation + Beam leashes for smooth FPS.
+-- v5.1: 22 friendly front-yard dogs (prevents server scarcity!), closes first-life
+-- vehicle & surfing exploits, fixes 1.5x park toast copy, resets LastPos cleanly,
+-- and uses 20Hz BulkMoveTo (skipping idle yard dogs for silky tablet FPS!).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,7 +18,7 @@ local dogsFolder = Instance.new("Folder")
 dogsFolder.Name = "NeighborhoodDogs"
 dogsFolder.Parent = workspace
 
--- 14 cute neighborhood dogs stationed right in front yards of Glendale homes!
+-- 22 cute neighborhood dogs stationed cleanly in front yards across Glendale!
 local DOG_SPECS = {
 	{ Name = "Max",     Breed = "Golden",    X = -310, Z = -185, Fur = Color3.fromRGB(230, 178, 86),  Ear = Color3.fromRGB(195, 140, 58),  Collar = Color3.fromRGB(235, 65, 65) },
 	{ Name = "Biscuit", Breed = "Corgi",     X = -250, Z = -185, Fur = Color3.fromRGB(238, 152, 68),  Ear = Color3.fromRGB(250, 244, 232), Collar = Color3.fromRGB(65, 195, 255) },
@@ -33,13 +32,28 @@ local DOG_SPECS = {
 	{ Name = "Bella",   Breed = "Poodle",    X = 258,  Z = 65,   Fur = Color3.fromRGB(248, 242, 232), Ear = Color3.fromRGB(238, 222, 200), Collar = Color3.fromRGB(255, 95, 150) },
 	{ Name = "Buddy",   Breed = "Terrier",   X = -282, Z = -15,  Fur = Color3.fromRGB(158, 134, 108), Ear = Color3.fromRGB(110, 88, 66),   Collar = Color3.fromRGB(95, 235, 120) },
 	{ Name = "Coco",    Breed = "Dachshund", X = -282, Z = 65,   Fur = Color3.fromRGB(122, 72, 44),   Ear = Color3.fromRGB(85, 46, 26),    Collar = Color3.fromRGB(255, 165, 45) },
-	{ Name = "Zeus",    Breed = "Shepherd",  X = -110, Z = 220,  Fur = Color3.fromRGB(178, 128, 70),  Ear = Color3.fromRGB(44, 40, 38),    Collar = Color3.fromRGB(235, 70, 70) },
-	{ Name = "Pepper",  Breed = "Aussie",    X = 95,   Z = 220,  Fur = Color3.fromRGB(118, 124, 138), Ear = Color3.fromRGB(48, 50, 56),    Collar = Color3.fromRGB(65, 220, 255) },
+	{ Name = "Zeus",    Breed = "Shepherd",  X = -110, Z = 270,  Fur = Color3.fromRGB(178, 128, 70),  Ear = Color3.fromRGB(44, 40, 38),    Collar = Color3.fromRGB(235, 70, 70) },
+	{ Name = "Pepper",  Breed = "Aussie",    X = 95,   Z = 270,  Fur = Color3.fromRGB(118, 124, 138), Ear = Color3.fromRGB(48, 50, 56),    Collar = Color3.fromRGB(65, 220, 255) },
+	-- 8 extra Glendale front-yard dogs so multiplayer servers never run out!
+	{ Name = "Peanut",  Breed = "Chihuahua", X = -310, Z = -160, Fur = Color3.fromRGB(235, 205, 145), Ear = Color3.fromRGB(195, 155, 100), Collar = Color3.fromRGB(255, 95, 115) },
+	{ Name = "Waffles", Breed = "Doodle",    X = -250, Z = -160, Fur = Color3.fromRGB(215, 175, 125), Ear = Color3.fromRGB(185, 140, 92),  Collar = Color3.fromRGB(90, 225, 255) },
+	{ Name = "Oreo",    Breed = "Collie",    X = 170,  Z = -160, Fur = Color3.fromRGB(40, 44, 52),    Ear = Color3.fromRGB(245, 245, 250), Collar = Color3.fromRGB(115, 245, 135) },
+	{ Name = "Mango",   Breed = "Retriever", X = 105,  Z = -160, Fur = Color3.fromRGB(245, 185, 75),  Ear = Color3.fromRGB(215, 145, 50),  Collar = Color3.fromRGB(255, 130, 50) },
+	{ Name = "Sunny",   Breed = "Pomeranian",X = -300, Z = 270,  Fur = Color3.fromRGB(250, 195, 95),  Ear = Color3.fromRGB(230, 165, 65),  Collar = Color3.fromRGB(235, 90, 225) },
+	{ Name = "Milo",    Breed = "Boxer",     X = 295,  Z = 270,  Fur = Color3.fromRGB(175, 118, 72),  Ear = Color3.fromRGB(68, 45, 32),    Collar = Color3.fromRGB(70, 175, 255) },
+	{ Name = "Nugget",  Breed = "Frenchie",  X = -260, Z = 368,  Fur = Color3.fromRGB(220, 200, 168), Ear = Color3.fromRGB(58, 52, 48),    Collar = Color3.fromRGB(255, 215, 65) },
+	{ Name = "Rosie",   Breed = "Cavalier",  X = 120,  Z = 368,  Fur = Color3.fromRGB(182, 102, 58),  Ear = Color3.fromRGB(125, 62, 34),   Collar = Color3.fromRGB(255, 115, 175) },
 }
 
--- Runtime dog registry
-local allDogs = {} -- list of dog state tables
-local playerWalkData = {} -- [player] = { Dogs = {dogState...}, LastPos = Vector3, DistAccum = 0 }
+local allDogs = {}
+local playerWalkData = {}
+
+local LEG_POSITIONS = {
+	{ -0.48, -0.9, -0.85,  1 },
+	{  0.48, -0.9, -0.85, -1 },
+	{ -0.48, -0.9,  0.85, -1 },
+	{  0.48, -0.9,  0.85,  1 },
+}
 
 local function makeDogPart(model, name, size, color, material)
 	local p = Instance.new("Part")
@@ -53,6 +67,26 @@ local function makeDogPart(model, name, size, color, material)
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	p.Parent = model
 	return p
+end
+
+local function appendDogPose(parts, cframes, d, elapsed, isMoving)
+	local trot = isMoving and math.sin(elapsed * 14 + d.Phase) or 0
+	local bounce = isMoving and math.abs(trot) * 0.25 or 0
+	local cf = CFrame.new(d.CurPos.X, d.CurPos.Y + bounce, d.CurPos.Z) * CFrame.Angles(0, d.Yaw, 0)
+
+	local wag = math.sin(elapsed * (isMoving and 18 or 8) + d.Phase) * math.rad(35)
+	table.insert(parts, d.Body);   table.insert(cframes, cf)
+	table.insert(parts, d.Head);   table.insert(cframes, cf * CFrame.new(0, 0.85, -1.45))
+	table.insert(parts, d.Snout);  table.insert(cframes, cf * CFrame.new(0, 0.65, -2.25))
+	table.insert(parts, d.Nose);   table.insert(cframes, cf * CFrame.new(0, 0.8, -2.62))
+	table.insert(parts, d.EarL);   table.insert(cframes, cf * CFrame.new(-0.72, 1.05, -1.35) * CFrame.Angles(0, 0, math.rad(16)))
+	table.insert(parts, d.EarR);   table.insert(cframes, cf * CFrame.new( 0.72, 1.05, -1.35) * CFrame.Angles(0, 0, math.rad(-16)))
+	table.insert(parts, d.Collar); table.insert(cframes, cf * CFrame.new(0, 0.35, -1.1))
+	table.insert(parts, d.Tail);   table.insert(cframes, cf * CFrame.new(0, 0.55, 1.55) * CFrame.Angles(math.rad(32), wag, 0))
+	for i, lp in ipairs(LEG_POSITIONS) do
+		table.insert(parts, d.Legs[i])
+		table.insert(cframes, cf * CFrame.new(lp[1], lp[2], lp[3]) * CFrame.Angles(trot * lp[4] * math.rad(30), 0, 0))
+	end
 end
 
 local function updateDogTag(dogState)
@@ -94,8 +128,8 @@ local function detachDog(dogState, silent)
 		walker:SetAttribute("WalkingDogs", #wd.Dogs)
 	end
 
-	-- Return cleanly to front yard!
 	dogState.CurPos = dogState.HomePos
+	dogState.NeedsSnapHome = true
 	updateDogTag(dogState)
 
 	if not silent and walker.Parent == Players then
@@ -111,6 +145,7 @@ local function returnAllDogsFor(player, reasonToast)
 		detachDog(d, true)
 	end
 	wd.DistAccum = 0
+	wd.LastPos = nil
 	if reasonToast and player.Parent == Players then
 		ShopAction:FireClient(player, "Toast", reasonToast)
 	end
@@ -125,7 +160,7 @@ local function attachDog(dogState, player)
 	local hrp = char and char:FindFirstChild("HumanoidRootPart")
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if not hrp or not hum then return end
-	if hum.SeatPart then
+	if hum.SeatPart or (profile.InVehicleId or 0) > 0 then
 		ShopAction:FireClient(player, "Toast", "Hop out of your vehicle to walk dogs!")
 		return
 	end
@@ -134,6 +169,10 @@ local function attachDog(dogState, player)
 	if not wd then
 		wd = { Dogs = {}, LastPos = hrp.Position, DistAccum = 0 }
 		playerWalkData[player] = wd
+	end
+	if #wd.Dogs == 0 then
+		wd.LastPos = hrp.Position
+		wd.DistAccum = 0
 	end
 
 	local leashCfg = GameConfig.Leashes[profile.LeashLevel] or GameConfig.Leashes[1]
@@ -154,7 +193,6 @@ local function attachDog(dogState, player)
 		dogState.Prompt.Enabled = false
 	end
 
-	-- Create visible glowing Leash Beam from player to dog collar!
 	local pAtt = Instance.new("Attachment")
 	pAtt.Name = "LeashHand_" .. dogState.Name
 	pAtt.Position = Vector3.new(0.8, -0.3, -0.4)
@@ -179,11 +217,12 @@ local function attachDog(dogState, player)
 	ShopAction:FireClient(
 		player,
 		"Toast",
-		"🐕 Walking " .. dogState.Name .. "! (" .. tostring(#wd.Dogs) .. "/" .. tostring(maxDogs) .. ") Walk around town or Nibley Park (2x)!"
+		"🐕 Walking " .. dogState.Name .. "! (" .. tostring(#wd.Dogs) .. "/" .. tostring(maxDogs) .. ") Stroll around town or Nibley Park (1.5x + 20% HQ Sell Buff)!"
 	)
 end
 
--- Build all 14 lightweight cute neighborhood dogs!
+-- Build all 22 lightweight cute neighborhood dogs & pose them once!
+local initParts, initCFrames = {}, {}
 for _, spec in ipairs(DOG_SPECS) do
 	local gy = GameConfig.GetGroundY(spec.X, spec.Z)
 	local homePos = Vector3.new(spec.X, gy + 1.55, spec.Z)
@@ -210,7 +249,6 @@ for _, spec in ipairs(DOG_SPECS) do
 	collarAtt.Name = "CollarAtt"
 	collarAtt.Parent = collar
 
-	-- Friendly ProximityPrompt ("Walk Max")
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Walk " .. spec.Name
 	prompt.ObjectText = spec.Breed .. " Pup"
@@ -261,15 +299,31 @@ for _, spec in ipairs(DOG_SPECS) do
 		Walker = nil,
 		LeashBeam = nil,
 		PlayerAtt = nil,
+		NeedsSnapHome = false,
 	}
 	table.insert(allDogs, state)
+	appendDogPose(initParts, initCFrames, state, 0, false)
 
 	prompt.Triggered:Connect(function(player)
 		attachDog(state, player)
 	end)
 end
+if #initParts > 0 then
+	workspace:BulkMoveTo(initParts, initCFrames, Enum.BulkMoveMode.FireCFrameChanged)
+end
 
--- Hook player leave, seat entry, and ReturnDogs requests
+local function bindCharacter(player, char)
+	returnAllDogsFor(player, nil)
+	local hum = char:WaitForChild("Humanoid", 10)
+	if hum then
+		hum.Seated:Connect(function(active)
+			if active then
+				returnAllDogsFor(player, "🐕 Dogs returned home while you drive!")
+			end
+		end)
+	end
+end
+
 local function hookPlayer(player)
 	playerWalkData[player] = { Dogs = {}, LastPos = nil, DistAccum = 0 }
 
@@ -278,7 +332,6 @@ local function hookPlayer(player)
 	end)
 
 	player:GetAttributeChangedSignal("LeashLevel"):Connect(function()
-		-- Update active leash beam colors when upgraded!
 		local profile = PlayerState.Get(player)
 		local wd = playerWalkData[player]
 		if profile and wd then
@@ -292,16 +345,12 @@ local function hookPlayer(player)
 	end)
 
 	player.CharacterAdded:Connect(function(char)
-		returnAllDogsFor(player, nil)
-		local hum = char:WaitForChild("Humanoid", 10)
-		if hum then
-			hum.Seated:Connect(function(active)
-				if active then
-					returnAllDogsFor(player, "🐕 Dogs returned home while you drive!")
-				end
-			end)
-		end
+		bindCharacter(player, char)
 	end)
+	-- Fix first-life vehicle exploit: hook existing character immediately!
+	if player.Character then
+		task.spawn(bindCharacter, player, player.Character)
+	end
 end
 
 Players.PlayerAdded:Connect(hookPlayer)
@@ -313,48 +362,58 @@ for _, p in ipairs(Players:GetPlayers()) do
 	hookPlayer(p)
 end
 
--- Smooth 60fps trotting animation + distance payout loop!
+-- Batched 20Hz dog animation + anti-vehicle/surfing distance payout loop!
 local elapsed = 0
+local stepAccum = 0
 RunService.Heartbeat:Connect(function(dt)
 	elapsed += dt
+	stepAccum += dt
+	if stepAccum < 0.05 then return end
+	local stepDt = stepAccum
+	stepAccum = 0
 
-	-- 1. Track walking distance & pay out Dog-Walking Credits!
+	-- 1. Track walking distance & pay out Dog-Walking Cash (strictly on foot!)
 	for player, wd in pairs(playerWalkData) do
 		if #wd.Dogs > 0 and player.Parent == Players then
 			local char = player.Character
 			local hrp = char and char:FindFirstChild("HumanoidRootPart")
-			if hrp then
-				if wd.LastPos then
-					local delta = Vector3.new(hrp.Position.X - wd.LastPos.X, 0, hrp.Position.Z - wd.LastPos.Z).Magnitude
-					-- Ignore huge teleports (> 45 studs in 1 frame)
-					if delta > 0.05 and delta < 45 then
-						wd.DistAccum += delta
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			local profile = PlayerState.Get(player)
+			if hrp and hum then
+				-- Hard safety check: if seated in any vehicle, return dogs cleanly!
+				if hum.SeatPart or (profile and (profile.InVehicleId or 0) > 0) then
+					returnAllDogsFor(player, "🐕 Dogs returned home while you drive!")
+				else
+					if wd.LastPos then
+						local delta = Vector3.new(hrp.Position.X - wd.LastPos.X, 0, hrp.Position.Z - wd.LastPos.Z).Magnitude
+						local speed = delta / math.max(stepDt, 0.01)
+						-- Reject vehicle surfing & teleports (max normal R1 walk speed is ~23 studs/sec!)
+						if delta > 0.05 and speed <= 36 then
+							wd.DistAccum += delta
+						end
 					end
-				end
-				wd.LastPos = hrp.Position
+					wd.LastPos = hrp.Position
 
-				if wd.DistAccum >= 42 then
-					wd.DistAccum = 0
-					local profile = PlayerState.Get(player)
-					local lCfg = profile and GameConfig.Leashes[profile.LeashLevel] or GameConfig.Leashes[1]
-					local z = GameConfig.GetZoneAt(hrp.Position)
-					local parkMult = (z.Id == "Nibley" or z.Id == "Keppel") and 1.5 or 1.0
-					local payout = math.max(6, math.floor(6 * #wd.Dogs * lCfg.PayMultiplier * parkMult))
-					PlayerState.GrantHappyPupBuff(player)
-					local reason = parkMult > 1 and ("Park Walk (" .. tostring(#wd.Dogs) .. " dogs) + 20% Sell Buff!") or ""
-					PlayerState.AddCredits(player, payout, hrp.Position + Vector3.new(0, 3, 0), reason)
+					if wd.DistAccum >= 42 then
+						wd.DistAccum = 0
+						local lCfg = profile and GameConfig.Leashes[profile.LeashLevel] or GameConfig.Leashes[1]
+						local z = GameConfig.GetZoneAt(hrp.Position)
+						local parkMult = (z.Id == "Nibley" or z.Id == "Keppel") and 1.5 or 1.0
+						local payout = math.max(6, math.floor(6 * #wd.Dogs * lCfg.PayMultiplier * parkMult))
+						PlayerState.GrantHappyPupBuff(player)
+						local reason = parkMult > 1 and ("Park Walk (" .. tostring(#wd.Dogs) .. " dogs) + 20% Sell Buff!") or ""
+						PlayerState.AddCredits(player, payout, hrp.Position + Vector3.new(0, 3, 0), reason)
+					end
 				end
 			end
 		end
 	end
 
-	-- 2. Position & animate all 14 dogs cleanly (anchored CFrame = super fast!)
+	-- 2. Only replicate CFrames for actively walked dogs or dogs snapping home (zero idle replication storm!)
+	local parts, cframes = {}, {}
 	for _, d in ipairs(allDogs) do
-		local isMoving = false
-		local targetPos = d.HomePos
-		local targetYaw = d.Yaw
-
 		if d.Walker and d.Walker.Parent == Players then
+			local isMoving = false
 			local char = d.Walker.Character
 			local hrp = char and char:FindFirstChild("HumanoidRootPart")
 			if hrp then
@@ -367,52 +426,29 @@ RunService.Heartbeat:Connect(function(dt)
 						if item == d then slotIdx = idx; break end
 					end
 				end
-				-- Fan dogs out neatly behind/beside the walker!
 				local row = math.floor((slotIdx - 1) / 3)
 				local col = ((slotIdx - 1) % 3) - math.min(total - 1, 2) * 0.5
 				local offset = hrp.CFrame:VectorToWorldSpace(Vector3.new(col * 3.2, 0, 5.2 + row * 3.4))
 				local desired = hrp.Position + offset
 				local gy = GameConfig.GetGroundY(desired.X, desired.Z)
-				targetPos = Vector3.new(desired.X, gy + 1.55, desired.Z)
+				local targetPos = Vector3.new(desired.X, gy + 1.55, desired.Z)
 
 				local toTarget = Vector3.new(targetPos.X - d.CurPos.X, 0, targetPos.Z - d.CurPos.Z)
 				if toTarget.Magnitude > 55 then
 					d.CurPos = targetPos
 				elseif toTarget.Magnitude > 0.6 then
 					isMoving = true
-					d.CurPos = d.CurPos:Lerp(targetPos, math.clamp(dt * 6.5, 0, 1))
-					targetYaw = math.atan2(-toTarget.X, -toTarget.Z)
-					d.Yaw = targetYaw
+					d.CurPos = d.CurPos:Lerp(targetPos, math.clamp(stepDt * 7.0, 0, 1))
+					d.Yaw = math.atan2(-toTarget.X, -toTarget.Z)
 				end
 			end
-		else
-			-- Idle yard dog gently looks around & wags tail
-			d.Yaw = d.Phase + math.sin(elapsed * 0.7 + d.Phase) * 0.5
+			appendDogPose(parts, cframes, d, elapsed, isMoving)
+		elseif d.NeedsSnapHome then
+			d.NeedsSnapHome = false
+			appendDogPose(parts, cframes, d, elapsed, false)
 		end
-
-		local trot = isMoving and math.sin(elapsed * 14 + d.Phase) or 0
-		local bounce = isMoving and math.abs(trot) * 0.25 or 0
-		local cf = CFrame.new(d.CurPos.X, d.CurPos.Y + bounce, d.CurPos.Z) * CFrame.Angles(0, d.Yaw, 0)
-
-		d.Body.CFrame = cf
-		d.Head.CFrame = cf * CFrame.new(0, 0.85, -1.45)
-		d.Snout.CFrame = cf * CFrame.new(0, 0.65, -2.25)
-		d.Nose.CFrame = cf * CFrame.new(0, 0.8, -2.62)
-		d.EarL.CFrame = cf * CFrame.new(-0.72, 1.05, -1.35) * CFrame.Angles(0, 0, math.rad(16))
-		d.EarR.CFrame = cf * CFrame.new( 0.72, 1.05, -1.35) * CFrame.Angles(0, 0, math.rad(-16))
-		d.Collar.CFrame = cf * CFrame.new(0, 0.35, -1.1)
-
-		local wag = math.sin(elapsed * (isMoving and 18 or 8) + d.Phase) * math.rad(35)
-		d.Tail.CFrame = cf * CFrame.new(0, 0.55, 1.55) * CFrame.Angles(math.rad(32), wag, 0)
-
-		local legPos = {
-			{ -0.48, -0.9, -0.85,  1 },
-			{  0.48, -0.9, -0.85, -1 },
-			{ -0.48, -0.9,  0.85, -1 },
-			{  0.48, -0.9,  0.85,  1 },
-		}
-		for i, lp in ipairs(legPos) do
-			d.Legs[i].CFrame = cf * CFrame.new(lp[1], lp[2], lp[3]) * CFrame.Angles(trot * lp[4] * math.rad(30), 0, 0)
-		end
+	end
+	if #parts > 0 then
+		workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 end)

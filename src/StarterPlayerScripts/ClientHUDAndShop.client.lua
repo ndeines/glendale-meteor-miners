@@ -500,10 +500,11 @@ local function makeVisualButton(iconKind, titleText, subText, accentColor, callb
 	return btn
 end
 
--- TOAST MESSAGE BANNER
+-- TOAST MESSAGE BANNER (positioned cleanly above driveBar & hotbar!)
 local toastLabel = Instance.new("TextLabel")
+toastLabel.AnchorPoint = Vector2.new(0.5, 1)
 toastLabel.Size = UDim2.new(0, 520, 0, 44)
-toastLabel.Position = UDim2.new(0.5, -260, 1, -135)
+toastLabel.Position = UDim2.new(0.5, 0, 1, -154)
 toastLabel.BackgroundColor3 = Color3.fromRGB(14, 20, 34)
 toastLabel.BackgroundTransparency = 0.05
 toastLabel.Text = ""
@@ -512,6 +513,7 @@ toastLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
 toastLabel.TextStrokeTransparency = 0.2
 toastLabel.Font = Enum.Font.GothamBold
 toastLabel.TextSize = 14
+toastLabel.TextWrapped = true
 toastLabel.Visible = false
 toastLabel.Parent = gui
 corner(toastLabel, 12)
@@ -530,27 +532,53 @@ local function showToast(msg)
 	end)
 end
 
--- 7-TAB SHOP, HQ PLOT & COSMIC REBIRTH MODAL!
+-- 7-TAB SHOP, HQ PLOT & COSMIC REBIRTH MODAL (Responsive UIScale for Phones, Tablets & Desktops!)
 local shopModal = Instance.new("Frame")
 shopModal.Name = "ShopModal"
+shopModal.AnchorPoint = Vector2.new(0.5, 0.5)
 shopModal.Size = UDim2.new(0, 740, 0, 480)
-shopModal.Position = UDim2.new(0.5, -370, 0.5, -240)
+shopModal.Position = UDim2.new(0.5, 0, 0.5, 0)
 shopModal.BackgroundColor3 = Color3.fromRGB(14, 19, 32)
 shopModal.Visible = false
 shopModal.Parent = gui
 corner(shopModal, 18)
 stroke(shopModal, Color3.fromRGB(80, 195, 255), 2.5)
 
+local shopScale = Instance.new("UIScale")
+shopScale.Parent = shopModal
+local function updateShopScale()
+	local vp = camera and camera.ViewportSize or Vector2.new(1280, 720)
+	shopScale.Scale = math.min(1, (vp.X - 24) / 740, (vp.Y - 24) / 480)
+end
+updateShopScale()
+if camera then
+	camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateShopScale)
+end
+
 local shopHeader = Instance.new("TextLabel")
-shopHeader.Size = UDim2.new(1, -70, 0, 46)
+shopHeader.Size = UDim2.new(0.58, 0, 0, 46)
 shopHeader.Position = UDim2.new(0, 18, 0, 6)
 shopHeader.BackgroundTransparency = 1
 shopHeader.Text = "GLENDALE HQ SHOP, PLOT & REBIRTH"
 shopHeader.TextColor3 = Color3.fromRGB(115, 250, 140)
 shopHeader.Font = Enum.Font.FredokaOne
-shopHeader.TextSize = 23
+shopHeader.TextSize = 21
 shopHeader.TextXAlignment = Enum.TextXAlignment.Left
 shopHeader.Parent = shopModal
+
+-- Live Cash display right inside Shop header (always visible even on narrow screens!)
+local shopCashPill = Instance.new("TextLabel")
+shopCashPill.Name = "ShopCashPill"
+shopCashPill.Size = UDim2.new(0, 185, 0, 34)
+shopCashPill.Position = UDim2.new(1, -242, 0, 12)
+shopCashPill.BackgroundColor3 = Color3.fromRGB(20, 44, 34)
+shopCashPill.Text = "💵 $0"
+shopCashPill.TextColor3 = Color3.fromRGB(125, 255, 145)
+shopCashPill.Font = Enum.Font.FredokaOne
+shopCashPill.TextSize = 18
+shopCashPill.Parent = shopModal
+corner(shopCashPill, 10)
+stroke(shopCashPill, Color3.fromRGB(72, 220, 110), 1.8)
 
 local closeBtn = Instance.new("TextButton")
 closeBtn.Size = UDim2.new(0, 38, 0, 38)
@@ -591,6 +619,8 @@ local currentTab = "Vehicles"
 local tabButtons = {}
 local currentCash = 0
 local rebirthConfirmUntil = 0
+local livePlotStatsLbl = nil
+local livePlotCollectBtn = nil
 
 closeBtn.MouseButton1Click:Connect(function()
 	shopModal.Visible = false
@@ -612,7 +642,25 @@ local function makeCustomCard(height, accentColor)
 	return card
 end
 
+local function refreshPlotVaultInPlace()
+	if not livePlotStatsLbl or not livePlotStatsLbl.Parent or not livePlotCollectBtn or not livePlotCollectBtn.Parent then
+		return
+	end
+	local sellLv = player:GetAttribute("PlotSellLevel") or 0
+	local sellMult = sellLv > 0 and GameConfig.PlotSellMults[sellLv] and GameConfig.PlotSellMults[sellLv].Mult or 1.0
+	local vaultCash = player:GetAttribute("PlotVaultCash") or 0
+	local plotRate = player:GetAttribute("PlotCashPerSec") or 0
+	livePlotStatsLbl.Text = string.format(
+		"Passive Rate: $%s/sec   •   HQ Sell Mult: %.2fx\nVault Ready: $%s  (Or step on your green HQ Vault Pad!)",
+		formatNum(plotRate), sellMult, formatNum(vaultCash)
+	)
+	livePlotCollectBtn.BackgroundColor3 = vaultCash > 0 and Color3.fromRGB(36, 185, 95) or Color3.fromRGB(64, 74, 92)
+	livePlotCollectBtn.Text = vaultCash > 0 and ("COLLECT $" .. formatNum(vaultCash)) or "VAULT EMPTY"
+end
+
 local function rebuildShopList()
+	livePlotStatsLbl = nil
+	livePlotCollectBtn = nil
 	for _, ch in ipairs(listScroll:GetChildren()) do
 		if ch:IsA("Frame") then ch:Destroy() end
 	end
@@ -653,7 +701,6 @@ local function rebuildShopList()
 	if currentTab == "Plot" then
 		local sellMult = sellLv > 0 and GameConfig.PlotSellMults[sellLv] and GameConfig.PlotSellMults[sellLv].Mult or 1.0
 
-		-- Summary & Instant Collect Vault Card
 		local summaryCard = makeCustomCard(88, Color3.fromRGB(70, 235, 135))
 		local sTitle = Instance.new("TextLabel")
 		sTitle.Size = UDim2.new(0.68, 0, 0, 28)
@@ -680,6 +727,7 @@ local function rebuildShopList()
 		sStats.TextWrapped = true
 		sStats.TextXAlignment = Enum.TextXAlignment.Left
 		sStats.Parent = summaryCard
+		livePlotStatsLbl = sStats
 
 		local collectBtn = Instance.new("TextButton")
 		collectBtn.Size = UDim2.new(0, 170, 0, 50)
@@ -694,13 +742,14 @@ local function rebuildShopList()
 		collectBtn.MouseButton1Click:Connect(function()
 			ShopAction:FireServer("CollectPlotVault")
 		end)
+		livePlotCollectBtn = collectBtn
 
-		local function addPlotTrack(icon, trackName, curLv, maxLv, tableCfg, actionName, accentColor)
+		local function addPlotTrack(icon, trackName, curLv, maxLv, tableCfg, actionName, accentColor, lockedReason)
 			local nextCfg = tableCfg[curLv + 1]
 			local card = makeCustomCard(86, accentColor)
 
 			local badge = Instance.new("TextLabel")
-			badge.Size = UDim2.new(0, 74, 0, 26)
+			badge.Size = UDim2.new(0, 72, 0, 26)
 			badge.Position = UDim2.new(0, 12, 0, 10)
 			badge.BackgroundColor3 = accentColor
 			badge.Text = "LV " .. tostring(curLv) .. "/" .. tostring(maxLv)
@@ -711,18 +760,19 @@ local function rebuildShopList()
 			corner(badge, 7)
 
 			local nameLbl = Instance.new("TextLabel")
-			nameLbl.Size = UDim2.new(0.58, 0, 0, 26)
-			nameLbl.Position = UDim2.new(0, 94, 0, 10)
+			nameLbl.Size = UDim2.new(1, -280, 0, 26)
+			nameLbl.Position = UDim2.new(0, 92, 0, 10)
 			nameLbl.BackgroundTransparency = 1
 			nameLbl.Text = icon .. " " .. trackName .. (nextCfg and (" → " .. nextCfg.Name) or " (MAXED!)")
 			nameLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 			nameLbl.Font = Enum.Font.GothamBlack
-			nameLbl.TextSize = 14
+			nameLbl.TextSize = 13
+			nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
 			nameLbl.TextXAlignment = Enum.TextXAlignment.Left
 			nameLbl.Parent = card
 
 			local descLbl = Instance.new("TextLabel")
-			descLbl.Size = UDim2.new(0.68, 0, 0, 38)
+			descLbl.Size = UDim2.new(1, -200, 0, 38)
 			descLbl.Position = UDim2.new(0, 12, 0, 42)
 			descLbl.BackgroundTransparency = 1
 			descLbl.Text = nextCfg and nextCfg.Desc or "Maximum level reached! Cosmic Rebirth multiplies this even further!"
@@ -734,10 +784,11 @@ local function rebuildShopList()
 			descLbl.Parent = card
 
 			local buyBtn = Instance.new("TextButton")
-			buyBtn.Size = UDim2.new(0, 166, 0, 48)
-			buyBtn.Position = UDim2.new(1, -178, 0.5, -24)
+			buyBtn.Size = UDim2.new(0, 168, 0, 48)
+			buyBtn.Position = UDim2.new(1, -180, 0.5, -24)
 			buyBtn.Font = Enum.Font.GothamBlack
-			buyBtn.TextSize = 14
+			buyBtn.TextSize = 13
+			buyBtn.TextWrapped = true
 			buyBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 			buyBtn.Parent = card
 			corner(buyBtn, 10)
@@ -745,6 +796,9 @@ local function rebuildShopList()
 			if not nextCfg then
 				buyBtn.Text = "MAXED!"
 				buyBtn.BackgroundColor3 = Color3.fromRGB(54, 68, 92)
+			elseif lockedReason then
+				buyBtn.Text = lockedReason
+				buyBtn.BackgroundColor3 = Color3.fromRGB(64, 70, 86)
 			else
 				local canAfford = currentCash >= nextCfg.Cost
 				buyBtn.Text = "UPGRADE $" .. formatNum(nextCfg.Cost)
@@ -755,9 +809,10 @@ local function rebuildShopList()
 			end
 		end
 
-		addPlotTrack("⚡", "Auto-Dropper", dropLv, #GameConfig.PlotDroppers, GameConfig.PlotDroppers, "BuyPlotDropper", Color3.fromRGB(75, 215, 255))
-		addPlotTrack("💎", "HQ Sell Multiplier", sellLv, #GameConfig.PlotSellMults, GameConfig.PlotSellMults, "BuyPlotSell", Color3.fromRGB(255, 210, 65))
-		addPlotTrack("🛸", "Orbiting Drones", droneLv, #GameConfig.PlotDrones, GameConfig.PlotDrones, "BuyPlotDrone", Color3.fromRGB(215, 110, 255))
+		addPlotTrack("⚡", "Auto-Dropper", dropLv, #GameConfig.PlotDroppers, GameConfig.PlotDroppers, "BuyPlotDropper", Color3.fromRGB(75, 215, 255), nil)
+		addPlotTrack("💎", "Sell Multiplier", sellLv, #GameConfig.PlotSellMults, GameConfig.PlotSellMults, "BuyPlotSell", Color3.fromRGB(255, 210, 65), nil)
+		local droneLock = dropLv <= 0 and "NEED DROPPER\nLV 1 FIRST" or nil
+		addPlotTrack("🛸", "Orbiting Drones", droneLv, #GameConfig.PlotDrones, GameConfig.PlotDrones, "BuyPlotDrone", Color3.fromRGB(215, 110, 255), droneLock)
 
 		listScroll.CanvasSize = UDim2.new(0, 0, 0, 390)
 		return
@@ -979,6 +1034,10 @@ local function rebuildShopList()
 			end
 			buyBtn.MouseButton1Click:Connect(function()
 				ShopAction:FireServer("BuyOrEquipVehicle", item.Id)
+				if owned or canAfford then
+					shopModal.Visible = false
+					rebirthConfirmUntil = 0
+				end
 			end)
 		elseif currentTab == "Backpacks" then
 			if bpLv >= item.Id then
@@ -1045,6 +1104,7 @@ for _, tabInfo in ipairs({
 	tb.TextColor3 = Color3.fromRGB(255, 255, 255)
 	tb.Font = Enum.Font.GothamBlack
 	tb.TextSize = 11
+	tb.TextScaled = true
 	tb.Parent = tabRow
 	corner(tb, 9)
 	tabButtons[tabInfo.Key] = tb
@@ -1087,13 +1147,22 @@ local function updateCargoHUD()
 
 	local ratio = math.clamp(pieces / math.max(1, maxCap), 0, 1)
 	cargoBarFill.Size = UDim2.new(ratio, 0, 1, 0)
-	cargoText.Text = (inVeh and "🚚 " or "🎒 ") .. formatNum(pieces) .. " / " .. formatNum(maxCap) .. " Pieces"
+	if pieces > maxCap and not inVeh then
+		-- Clean display when player stepped out of a loaded vehicle!
+		cargoText.Text = "🚚 " .. formatNum(pieces) .. " Pieces (In Ride!)"
+	else
+		cargoText.Text = (inVeh and "🚚 " or "🎒 ") .. formatNum(pieces) .. " / " .. formatNum(maxCap) .. " Pieces"
+	end
 	cargoValText.Text = "Base $" .. formatNum(val)
 
 	if pieces >= maxCap then
 		cargoBarFill.BackgroundColor3 = Color3.fromRGB(255, 85, 65)
 		cargoStroke.Color = Color3.fromRGB(255, 95, 65)
-		cargoHint.Text = inVeh and "FULL! DRIVE TO HQ (+25% BONUS!)" or "FULL! GO TO HQ SELL PAD!"
+		if pieces > maxCap and not inVeh then
+			cargoHint.Text = "Drive ride onto HQ pad (+25% bonus!)"
+		else
+			cargoHint.Text = inVeh and "FULL! DRIVE TO HQ (+25% BONUS!)" or "FULL! GO TO HQ SELL PAD!"
+		end
 	elseif pieces > 0 then
 		cargoBarFill.BackgroundColor3 = Color3.fromRGB(70, 215, 255)
 		cargoStroke.Color = Color3.fromRGB(85, 205, 255)
@@ -1163,7 +1232,7 @@ for _, attr in ipairs({ "Rebirths", "PlotDropperLevel", "PlotVaultCash", "PlotCa
 end
 updateVaultAndRebirthHUD()
 
--- Live Cash ($) & Shop Sync
+-- Live Cash ($) & Shop Sync (never destroys buttons mid-Rebirth confirmation!)
 local function watchCash()
 	local ls = player:WaitForChild("leaderstats", 15)
 	if not ls then return end
@@ -1171,8 +1240,13 @@ local function watchCash()
 	if not c then return end
 	local function update()
 		currentCash = c.Value
-		cashLabel.Text = "$" .. formatNum(c.Value)
+		local txt = "$" .. formatNum(c.Value)
+		cashLabel.Text = txt
+		shopCashPill.Text = "💵 " .. txt
 		if shopModal.Visible then
+			if currentTab == "Rebirth" and os.clock() < rebirthConfirmUntil then
+				return
+			end
 			rebuildShopList()
 		end
 	end
@@ -1192,9 +1266,10 @@ for _, attr in ipairs({
 	end)
 end
 
+-- Update Plot Vault text IN PLACE every 1s so we NEVER destroy buttons mid-click!
 player:GetAttributeChangedSignal("PlotVaultCash"):Connect(function()
 	if shopModal.Visible and currentTab == "Plot" then
-		rebuildShopList()
+		refreshPlotVaultInPlace()
 	end
 end)
 
@@ -1220,6 +1295,9 @@ BossAlert.OnClientEvent:Connect(function(kind, data)
 	elseif kind == "Defeated" then
 		bossFrame.Visible = false
 		showToast("🏆 Dread Titan Banished! Huge Cash ($) awarded to the team!")
+	elseif kind == "Retreated" then
+		bossFrame.Visible = false
+		showToast("💀 The Obsidian Dread Titan retreated into the Verdugo shadows!")
 	end
 end)
 
@@ -1286,9 +1364,16 @@ WorldEvent.OnClientEvent:Connect(function(kind, data)
 	end
 end)
 
--- Zone Tracker + Personal HQ Plot Upgrade Pad proximity trigger!
+-- Zone Tracker + Clean Enter-Edge ShopPad & PlotUpgradePad triggers (never hijacks tabs or re-opens!)
 task.spawn(function()
-	local lastPlotPadOpen = 0
+	local mapFolder = workspace:WaitForChild("GlendaleMap", 15)
+	local hqFolder = mapFolder and mapFolder:FindFirstChild("BrandBlvdHQ")
+	local shopPad = hqFolder and hqFolder:FindFirstChild("ShopPad")
+	local shopCenter = shopPad and shopPad.Position or Vector3.new(-64, 0.5, 22)
+
+	local wasOnShopPad = false
+	local wasOnPlotPad = false
+
 	while true do
 		task.wait(0.35)
 		local char = player.Character
@@ -1298,45 +1383,39 @@ task.spawn(function()
 			zoneLabel.Text = "📍 " .. z.Name
 			zoneLabel.TextColor3 = z.Color
 
-			-- Check if stepping onto your own blue PlotUpgradePad
-			if os.clock() - lastPlotPadOpen > 3.0 then
-				local activePlots = workspace:FindFirstChild("ActiveRefineryPlots")
-				if activePlots then
-					for _, pModel in ipairs(activePlots:GetChildren()) do
-						local upgPad = pModel:FindFirstChild("PlotUpgradePad")
-						if upgPad and upgPad:IsA("BasePart") and upgPad:GetAttribute("OwnerUserId") == player.UserId then
-							local d = Vector3.new(hrp.Position.X - upgPad.Position.X, 0, hrp.Position.Z - upgPad.Position.Z).Magnitude
-							if d <= 6.5 then
-								lastPlotPadOpen = os.clock()
-								currentTab = "Plot"
-								shopModal.Visible = true
-								rebuildShopList()
-								break
-							end
+			-- ShopPad enter-edge trigger (works on foot AND driving!)
+			local shopDist = Vector3.new(hrp.Position.X - shopCenter.X, 0, hrp.Position.Z - shopCenter.Z).Magnitude
+			local onShop = shopDist <= 13
+			if onShop and not wasOnShopPad and not shopModal.Visible then
+				shopModal.Visible = true
+				rebirthConfirmUntil = 0
+				rebuildShopList()
+			end
+			wasOnShopPad = onShop
+
+			-- PlotUpgradePad enter-edge trigger (only opens once on entry!)
+			local onPlot = false
+			local activePlots = workspace:FindFirstChild("ActiveRefineryPlots")
+			if activePlots then
+				for _, pModel in ipairs(activePlots:GetChildren()) do
+					local upgPad = pModel:FindFirstChild("PlotUpgradePad")
+					if upgPad and upgPad:IsA("BasePart") and upgPad:GetAttribute("OwnerUserId") == player.UserId then
+						local d = Vector3.new(hrp.Position.X - upgPad.Position.X, 0, hrp.Position.Z - upgPad.Position.Z).Magnitude
+						if d <= 6.5 then
+							onPlot = true
+							break
 						end
 					end
 				end
 			end
-		end
-	end
-end)
-
--- Open Shop on glowing cyan HQ ShopPad
-task.spawn(function()
-	local mapFolder = workspace:WaitForChild("GlendaleMap", 15)
-	local hqFolder = mapFolder and mapFolder:FindFirstChild("BrandBlvdHQ")
-	local pad = hqFolder and hqFolder:FindFirstChild("ShopPad")
-	if pad and pad:IsA("BasePart") then
-		local cooldown = 0
-		pad.Touched:Connect(function(hit)
-			if player.Character and hit:IsDescendantOf(player.Character) then
-				if os.clock() - cooldown > 2.5 then
-					cooldown = os.clock()
-					shopModal.Visible = true
-					rebuildShopList()
-				end
+			if onPlot and not wasOnPlotPad and not shopModal.Visible then
+				currentTab = "Plot"
+				shopModal.Visible = true
+				rebirthConfirmUntil = 0
+				rebuildShopList()
 			end
-		end)
+			wasOnPlotPad = onPlot
+		end
 	end
 end)
 
@@ -1372,32 +1451,40 @@ local function spawnFloatingText(worldPos, text, color)
 	Debris:AddItem(anchor, 0.95)
 end
 
--- SNAPPY 60FPS CLIENT VISUAL EFFECTS
-VisualFX.OnClientEvent:Connect(function(kind, data)
-	if kind == "BubbleShot" then
-		local orb = Instance.new("Part")
-		orb.Shape = Enum.PartType.Ball
-		orb.Size = Vector3.new(data.Radius * 2, data.Radius * 2, data.Radius * 2)
-		orb.Color = data.Color
-		orb.Material = Enum.Material.Neon
-		orb.Transparency = 0.1
-		orb.Anchored = true
-		orb.CanCollide = false
-		orb.CFrame = CFrame.new(data.From)
-		orb.Parent = workspace
+local function spawnBubbleOrb(data)
+	local orb = Instance.new("Part")
+	orb.Shape = Enum.PartType.Ball
+	orb.Size = Vector3.new(data.Radius * 2, data.Radius * 2, data.Radius * 2)
+	orb.Color = data.Color
+	orb.Material = Enum.Material.Neon
+	orb.Transparency = 0.1
+	orb.Anchored = true
+	orb.CanCollide = false
+	orb.CFrame = CFrame.new(data.From)
+	orb.Parent = workspace
 
-		local tw = TweenService:Create(orb, TweenInfo.new(data.Duration, Enum.EasingStyle.Linear), {
-			Position = data.To,
+	local tw = TweenService:Create(orb, TweenInfo.new(data.Duration, Enum.EasingStyle.Linear), {
+		Position = data.To,
+	})
+	tw:Play()
+	tw.Completed:Connect(function()
+		local pop = TweenService:Create(orb, TweenInfo.new(0.14), {
+			Size = orb.Size * 2.1,
+			Transparency = 1,
 		})
-		tw:Play()
-		tw.Completed:Connect(function()
-			local pop = TweenService:Create(orb, TweenInfo.new(0.14), {
-				Size = orb.Size * 2.1,
-				Transparency = 1,
-			})
-			pop:Play()
-			Debris:AddItem(orb, 0.16)
-		end)
+		pop:Play()
+		Debris:AddItem(orb, 0.16)
+	end)
+end
+
+-- SNAPPY 60FPS CLIENT VISUAL EFFECTS (with batched BubbleVolley support!)
+VisualFX.OnClientEvent:Connect(function(kind, data)
+	if kind == "BubbleVolley" and type(data) == "table" then
+		for _, shotData in ipairs(data) do
+			spawnBubbleOrb(shotData)
+		end
+	elseif kind == "BubbleShot" then
+		spawnBubbleOrb(data)
 
 	elseif kind == "LaserBeam" then
 		local dist = (data.To - data.From).Magnitude

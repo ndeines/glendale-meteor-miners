@@ -517,13 +517,22 @@ def build_glendale_map(workspace_node):
                 can_collide=False,
             )
         )
-    # 2 Neon Turbo Stunt Ramps on the foothills so kids can launch their Monster Trucks!
+    # 2 Neon Turbo Stunt Ramps on the foothills (flush north entry at Y=18.7 + solid rock pier under launch!)
     for idx, rx in enumerate((-240, 240)):
+        hills.add(
+            make_part(
+                f"StuntRampPier_{idx}",
+                (rx, 15.8, -345.0),
+                (22, 6.0, 26),
+                (118, 110, 96),
+                material="Rock",
+            )
+        )
         hills.add(
             make_wedge(
                 f"StuntRamp_{idx}",
-                (rx, 19.5, -345.0),
-                (22, 9.0, 26),
+                (rx, 22.8, -345.0),
+                (22, 8.2, 26),
                 (255, 165, 35),
                 material="Neon",
                 rot=(0, 0, 0),  # Faces South so driving downhill launches you over Glendale!
@@ -618,29 +627,29 @@ def build_glendale_map(workspace_node):
     add_ns_road("RossmoyneVerdugoRd", 220, width=26)
     add_ns_road("DonJoseParkRd", 360, width=22, z_start=-260, z_end=160)  # Borders Nibley Park
 
-    # Glowing Cyan Road Turbo Boost Pads along Mountain St, Glenoaks Blvd & N. Brand Blvd!
+    # Glowing Cyan Road Turbo Boost Pads along Mountain St, Glenoaks Blvd & N. Brand Blvd (clear of all median palms!)
     boost_pads = roads.add(make_folder("BoostPads"))
     boost_specs = [
-        # (name, x, z, sx, sz)
-        ("BoostPad_MountainW", -280, -80, 22, 14),
-        ("BoostPad_MountainE",  280, -80, 22, 14),
-        ("BoostPad_GlenoaksW1", -270, 152, 20, 10),
-        ("BoostPad_GlenoaksW2", -270, 168, 20, 10),
-        ("BoostPad_GlenoaksE1",  140, 152, 20, 10),
-        ("BoostPad_GlenoaksE2",  140, 168, 20, 10),
-        ("BoostPad_BrandN1",     -9, -170, 10, 20),
-        ("BoostPad_BrandN2",      9, -170, 10, 20),
-        ("BoostPad_BrandS1",     -9,  250, 10, 20),
-        ("BoostPad_BrandS2",      9,  250, 10, 20),
+        # (name, x, z, sx, sz, rot_y)
+        ("BoostPad_MountainW",  -280,  -80, 22, 14,  0),
+        ("BoostPad_MountainE",   280,  -80, 22, 14,  0),
+        ("BoostPad_GlenoaksW1", -270,  152, 20, 10,  0),
+        ("BoostPad_GlenoaksW2", -270,  168, 20, 10,  0),
+        ("BoostPad_GlenoaksE1",  175,  152, 20, 10,  0),
+        ("BoostPad_GlenoaksE2",  175,  168, 20, 10,  0),
+        ("BoostPad_BrandN1",      -9, -165, 20, 10, 90),
+        ("BoostPad_BrandN2",       9, -165, 20, 10, 90),
+        ("BoostPad_BrandS1",      -9,  270, 20, 10, 90),
+        ("BoostPad_BrandS2",       9,  270, 20, 10, 90),
     ]
-    for bname, bx, bz, bsx, bsz in boost_specs:
-        bpad = make_part(bname, (bx, 0.28, bz), (bsx, 0.14, bsz), (45, 225, 255), material="Neon", can_collide=False)
+    for bname, bx, bz, bsx, bsz, brot in boost_specs:
+        bpad = make_part(bname, (bx, 0.28, bz), (bsx, 0.14, bsz), (45, 225, 255), material="Neon", rot=(0, brot, 0), can_collide=False)
         add_surface_sign(bpad, ">> TURBO >>", bg_rgb=(12, 85, 135), text_rgb=(255, 245, 110), face="Top")
         boost_pads.add(bpad)
 
-    # 4. BRAND BLVD METEOR HQ & MULTIPLAYER GARAGE PLAZA (Center Hub: X=-120..120, Z=-50..130)
+    # 4. BRAND BLVD METEOR HQ & MULTIPLAYER GARAGE PLAZA (Widened to X=-150..+150 so all 6 Plots sit flush!)
     hq = gmap.add(make_folder("BrandBlvdHQ"))
-    hq.add(make_part("HQ_PlazaPad", (0, 0.18, 40), (210, 0.3, 155), (216, 218, 224), material="Pavement"))
+    hq.add(make_part("HQ_PlazaPad", (0, 0.18, 40), (300, 0.3, 160), (216, 218, 224), material="Pavement"))
     hq.add(make_part("HQ_CenterCircle", (0, 0.34, 40), (0.15, 58, 58), (44, 54, 82), material="SmoothPlastic", shape="Cylinder", rot=(0, 0, 90)))
     hq.add(make_part("HQ_GlowRing", (0, 0.37, 40), (0.12, 62, 62), (70, 215, 255), material="Neon", shape="Cylinder", rot=(0, 0, 90), can_collide=False))
 
@@ -648,13 +657,11 @@ def build_glendale_map(workspace_node):
     for i, (sx, sz) in enumerate([(-22, 40), (22, 40), (0, 18), (0, 62)]):
         hq.add(make_spawn(f"SpawnPad_{i+1}", (sx, 0.6, sz), size=(10, 0.6, 10), rgb=(65, 215, 255)))
 
-    # HQ Garage Building on the North side of Plaza (Z = -18)
-    hq.add(make_part("HQ_GarageBack", (0, 13, -24), (82, 26, 22), (42, 52, 78), material="Metal"))
-    hq.add(make_part("HQ_GarageRoof", (0, 27, -18), (88, 3, 36), (255, 175, 45), material="SmoothPlastic"))
-    # Glowing Garage Bay Archways
-    for bx in (-28, 0, 28):
-        hq.add(make_part(f"HQ_BayPillar_{bx}", (bx - 12, 11, -2), (3, 22, 3), (70, 220, 255), material="Neon"))
-    hq.add(make_part("HQ_BayPillar_R", (40, 11, -2), (3, 22, 3), (70, 220, 255), material="Neon"))
+    # HQ Garage Building on the North side of Plaza (3 symmetrical wide bays!)
+    hq.add(make_part("HQ_GarageBack", (0, 13, -24), (84, 26, 22), (42, 52, 78), material="Metal"))
+    hq.add(make_part("HQ_GarageRoof", (0, 27, -18), (90, 3, 36), (255, 175, 45), material="SmoothPlastic"))
+    for bx in (-40, -13, 13, 40):
+        hq.add(make_part(f"HQ_BayPillar_{bx}", (bx, 11, -2), (3, 22, 3), (70, 220, 255), material="Neon"))
 
     # Glowing Cyan Interactive ShopPad (West side of HQ Plaza)
     shop_pad = make_part("ShopPad", (-64, 0.45, 22), (24, 0.5, 24), (60, 195, 255), material="Neon")
@@ -711,7 +718,7 @@ def build_glendale_map(workspace_node):
     guide_board = make_part("HQ_GuideSign", (-68, 8.5, -16), (34, 13, 1.5), (26, 36, 62), material="SmoothPlastic", rot=(0, -18, 0))
     add_surface_sign(
         guide_board,
-        "1. DRILL METEORS -> SELL AT GREEN PAD (+25% IN VEHICLE!)\n2. UPGRADE YOUR HQ REFINERY PLOT FOR PASSIVE $!\n3. REACH $25K FOR COSMIC REBIRTH MULTIPLIERS!",
+        "1. DRILL METEORS -> SELL AT GREEN PAD (+25% IN VEHICLE!)\n2. UPGRADE YOUR HQ REFINERY PLOT FOR PASSIVE $!\n3. REACH $500K FOR COSMIC REBIRTH MULTIPLIERS!",
         bg_rgb=(26, 36, 62),
         text_rgb=(170, 240, 255),
         face="Front",

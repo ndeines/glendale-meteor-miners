@@ -1,50 +1,108 @@
--- MeteorManager.lua (ServerScriptService/MeteorManager)
+-- MeteorManager.server.lua (ServerScriptService/MeteorManager)
 -- Spawns falling glowing meteors across Mark Keppel Campus, Mountain St / Rossmoyne,
 -- Nibley Park, and Verdugo Foothills, and handles both on-foot & vehicle mining.
+-- v5.1: Building exclusion checks, T6 wall/sign clearance, slope-tilted CraterRings,
+-- MinDamage tier gates, fractional piece accumulator (zero starter-pickaxe exploit!),
+-- fixed concurrent hit shrinkage, distance-culled VisualFX, and PlayerRemoving cleanup.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
-local TweenService = game:GetService("TweenService")
-local Debris = game:GetService("Debris")
 
 local GameConfig = require(ReplicatedStorage:WaitForChild("GameConfig"))
 local PlayerState = require(ServerScriptService:WaitForChild("PlayerState"))
 local CombatBridge = require(ServerScriptService:WaitForChild("CombatBridge"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local MineHit = Remotes:WaitForChild("MineHit")
+local ShopAction = Remotes:WaitForChild("ShopAction")
 local VisualFX = Remotes:WaitForChild("VisualFX")
 
 local meteorsFolder = Instance.new("Folder")
 meteorsFolder.Name = "Meteors"
 meteorsFolder.Parent = workspace
 
--- Curated open spawn spots across Glendale so meteors land in yards, fields, parks, and foothills
--- rather than inside houses!
+-- Distance-culled VFX helper so distant impacts don't flood tablets/Chromebooks!
+local function fireNearbyFX(pos, maxDist, kind, payload)
+	for _, p in ipairs(Players:GetPlayers()) do
+		local char = p.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if hrp and (hrp.Position - pos).Magnitude <= maxDist then
+			VisualFX:FireClient(p, kind, payload)
+		end
+	end
+end
+
+-- Exact solid-structure exclusion boxes (Keppel buildings, 26 Glendale homes, HQ, Nibley playgrounds, Verdugo sign/ramps!)
+local EXCLUSION_BOXES = {
+	-- Brand Blvd HQ + 6 Plots
+	{ MinX = -155, MaxX = 155, MinZ = -50, MaxZ = 125 },
+	-- Mark Keppel School Buildings
+	{ MinX = -530, MaxX = -400, MinZ = -126, MaxZ = -84 }, -- MainHall
+	{ MinX = -570, MaxX = -530, MinZ = -100, MaxZ = 10 },  -- ArtsWing
+	-- Nibley Park Playgrounds & Courts
+	{ MinX = 398, MaxX = 468, MinZ = 12, MaxZ = 72 },  -- Big Playground
+	{ MinX = 500, MaxX = 560, MinZ = 15, MaxZ = 70 },  -- Tot Playground
+	-- Verdugo Sign & Stunt Ramps
+	{ MinX = -32, MaxX = 32, MinZ = -445, MaxZ = -420 },
+	{ MinX = -258, MaxX = -222, MinZ = -366, MaxZ = -324 },
+	{ MinX = 222, MaxX = 258, MinZ = -366, MaxZ = -324 },
+}
+
+-- All 26 Glendale Spanish-Revival Houses (28x22 footprint + generous 6-stud yard clearance!)
+local HOUSE_CENTERS = {
+	{ -310, -210 }, { -250, -210 }, { -310, -135 }, { -250, -135 },
+	{ -115, -210 }, { -60, -210 },  { 60, -210 },   { 125, -210 },
+	{ 170, -135 },  { 105, -135 },  { 285, -210 },  { 285, -140 },
+	{ 285, -15 },   { 285, 65 },    { -310, -15 },  { -310, 65 },
+	{ -250, 65 },   { -490, 245 },  { -300, 245 },  { -110, 245 },
+	{ 95, 245 },    { 295, 245 },   { 465, 245 },   { -260, 395 },
+	{ 120, 395 },   { 430, 395 },
+}
+for _, hc in ipairs(HOUSE_CENTERS) do
+	table.insert(EXCLUSION_BOXES, {
+		MinX = hc[1] - 20,
+		MaxX = hc[1] + 20,
+		MinZ = hc[2] - 20,
+		MaxZ = hc[2] + 20,
+	})
+end
+
+local function isSpotClearOfBuildings(x, z, pad)
+	local p = pad or 6
+	for _, b in ipairs(EXCLUSION_BOXES) do
+		if x >= (b.MinX - p) and x <= (b.MaxX + p) and z >= (b.MinZ - p) and z <= (b.MaxZ + p) then
+			return false
+		end
+	end
+	return true
+end
+
+-- Curated open spawn spots across Glendale (plus a close starter lawn West of HQ for quick 60s onboarding!)
 local SPAWN_RECTS = {
-	-- Tier 1: Mark Keppel Campus (school field, blacktop, west lawns)
-	{ Tier = 1, MinX = -565, MaxX = -410, MinZ = -165, MaxZ = -95, Weight = 2 },
-	{ Tier = 1, MinX = -565, MaxX = -415, MinZ = 25,   MaxZ = 135, Weight = 3 },
-	{ Tier = 1, MinX = -355, MaxX = -215, MinZ = -55,  MaxZ = 125, Weight = 2 },
+	-- Tier 1: Mark Keppel Campus (field & blacktop) + open lawn just West of HQ!
+	{ Tier = 1, MinX = -560, MaxX = -415, MinZ = 28,   MaxZ = 132, Weight = 3 },
+	{ Tier = 1, MinX = -520, MaxX = -425, MinZ = -70,  MaxZ = 15,  Weight = 2 },
+	{ Tier = 1, MinX = -265, MaxX = -195, MinZ = -45,  MaxZ = 120, Weight = 3 },
 
-	-- Tier 2: Mountain St, Rossmoyne & Glenoaks Neighborhoods
-	{ Tier = 2, MinX = -355, MaxX = -205, MinZ = -235, MaxZ = -110, Weight = 2 },
-	{ Tier = 2, MinX = -150, MaxX = -35,  MinZ = -235, MaxZ = -110, Weight = 2 },
-	{ Tier = 2, MinX = 35,   MaxX = 190,  MinZ = -235, MaxZ = -110, Weight = 2 },
-	{ Tier = 2, MinX = 245,  MaxX = 340,  MinZ = -235, MaxZ = 130,  Weight = 2 },
-	{ Tier = 2, MinX = -355, MaxX = 335,  MinZ = 195,  MaxZ = 315,  Weight = 3 },
-	{ Tier = 2, MinX = -540, MaxX = -210, MinZ = 200,  MaxZ = 320,  Weight = 2 },
+	-- Tier 2: Mountain St, Rossmoyne & Glenoaks open lots
+	{ Tier = 2, MinX = -360, MaxX = -195, MinZ = -240, MaxZ = -95, Weight = 2 },
+	{ Tier = 2, MinX = -165, MaxX = -25,  MinZ = -240, MaxZ = -95, Weight = 2 },
+	{ Tier = 2, MinX = 25,   MaxX = 200,  MinZ = -240, MaxZ = -95, Weight = 2 },
+	{ Tier = 2, MinX = 240,  MaxX = 345,  MinZ = -240, MaxZ = 130, Weight = 2 },
+	{ Tier = 2, MinX = -360, MaxX = 345,  MinZ = 190,  MaxZ = 320, Weight = 3 },
+	{ Tier = 2, MinX = -545, MaxX = -205, MinZ = 190,  MaxZ = 320, Weight = 2 },
 
-	-- Tier 3: Nibley Park (lawns, courts, playground perimeter!)
-	{ Tier = 3, MinX = 390,  MaxX = 565,  MinZ = -210, MaxZ = 75,   Weight = 4 },
+	-- Tier 3: Nibley Park (open grass & courts clear of playgrounds!)
+	{ Tier = 3, MinX = 392,  MaxX = 562,  MinZ = -210, MaxZ = 10,  Weight = 4 },
 
 	-- Tier 4: Verdugo Foothills lower/mid slope
-	{ Tier = 4, MinX = -530, MaxX = 530,  MinZ = -365, MaxZ = -290, Weight = 3 },
+	{ Tier = 4, MinX = -520, MaxX = 520,  MinZ = -362, MaxZ = -288, Weight = 3 },
 
 	-- Tier 5: Verdugo Foothills upper ridge (Magma Monoliths!)
-	{ Tier = 5, MinX = -520, MaxX = 520,  MinZ = -418, MaxZ = -368, Weight = 3 },
+	{ Tier = 5, MinX = -510, MaxX = 510,  MinZ = -416, MaxZ = -368, Weight = 3 },
 
-	-- Tier 6: Verdugo Summit Plateau (Huge Rift Cores for Tier 15-20 rigs!)
-	{ Tier = 6, MinX = -460, MaxX = 460,  MinZ = -445, MaxZ = -424, Weight = 2 },
+	-- Tier 6: Verdugo Summit Plateau (safely south of BoundNorth Z=-449 & clear of VerdugoSign!)
+	{ Tier = 6, MinX = -460, MaxX = 460,  MinZ = -438, MaxZ = -426, Weight = 2 },
 }
 
 local totalWeight = 0
@@ -99,11 +157,11 @@ local function spawnMeteor(instant)
 
 	local x, z, y
 	local foundSpot = false
-	for _ = 1, 10 do
+	for _ = 1, 16 do
 		x = math.random(rect.MinX, rect.MaxX)
 		z = math.random(rect.MinZ, rect.MaxZ)
 		y = GameConfig.GetGroundY(x, z)
-		if not isTooCloseToOtherMeteor(Vector3.new(x, y, z), cfg.Size * 2.2) then
+		if isSpotClearOfBuildings(x, z, cfg.Size * 0.55) and not isTooCloseToOtherMeteor(Vector3.new(x, y, z), cfg.Size * 2.2) then
 			foundSpot = true
 			break
 		end
@@ -123,11 +181,16 @@ local function spawnMeteor(instant)
 	local startPos = Vector3.new(x, startY, z)
 	local landPos = Vector3.new(x, landY, z)
 
+	local origCoreSize = Vector3.new(cfg.Size, cfg.Size * 0.88, cfg.Size)
+
 	-- Main rocky meteor core
 	local core = Instance.new("Part")
 	core.Name = "Core"
 	core.Shape = Enum.PartType.Ball
-	core.Size = Vector3.new(cfg.Size, cfg.Size * 0.88, cfg.Size)
+	core.Size = origCoreSize
+	core:SetAttribute("OrigX", origCoreSize.X)
+	core:SetAttribute("OrigY", origCoreSize.Y)
+	core:SetAttribute("OrigZ", origCoreSize.Z)
 	core.Color = cfg.RockColor
 	core.Material = Enum.Material.Rock
 	core.Anchored = true
@@ -136,7 +199,7 @@ local function spawnMeteor(instant)
 	core.Parent = model
 
 	-- Glowing crystal spikes sticking out of the meteor!
-	local spikeCount = 3 + tier
+	local spikeCount = 3 + math.min(4, tier)
 	local spikes = {}
 	for i = 1, spikeCount do
 		local spike = Instance.new("Part")
@@ -154,46 +217,50 @@ local function spawnMeteor(instant)
 		table.insert(spikes, { Part = spike, Offset = offset })
 	end
 
-	-- Scorched crater ring underneath once landed
+	-- Scorched crater ring tilted cleanly to match Verdugo's 12-degree hillside!
 	local crater = Instance.new("Part")
 	crater.Name = "CraterRing"
 	crater.Shape = Enum.PartType.Cylinder
-	crater.Size = Vector3.new(0.45, cfg.Size * 1.55, cfg.Size * 1.55)
+	crater.Size = Vector3.new(0.45, cfg.Size * 1.45, cfg.Size * 1.45)
 	crater.Color = Color3.fromRGB(58, 52, 50)
 	crater.Material = Enum.Material.Slate
 	crater.Anchored = true
 	crater.CanCollide = false
-	crater.CFrame = CFrame.new(x, y + 0.15, z) * CFrame.Angles(0, 0, math.rad(90))
+	local slopePitch = (z < -270 and z > -430) and math.atan2(34, 160) or 0
+	crater.CFrame = CFrame.new(x, y + 0.15, z) * CFrame.Angles(slopePitch, 0, math.rad(90))
 	crater.Parent = model
 
-	local light = Instance.new("PointLight")
-	light.Color = cfg.GlowColor
-	light.Brightness = 2.0
-	light.Range = 14 + tier * 5
-	light.Parent = core
+	-- Only add PointLights on Tier 3+ meteors (cuts ~30 mobile fragment-shader lights while keeping big rocks radiant!)
+	if tier >= 3 then
+		local light = Instance.new("PointLight")
+		light.Color = cfg.GlowColor
+		light.Brightness = 1.8
+		light.Range = 14 + tier * 4
+		light.Parent = core
+	end
 
 	local emitter = Instance.new("ParticleEmitter")
 	emitter.Color = ColorSequence.new(cfg.GlowColor, Color3.fromRGB(255, 255, 255))
 	emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(1, 0) })
-	emitter.Lifetime = NumberRange.new(0.6, 1.2)
-	emitter.Rate = 6 + tier * 2
+	emitter.Lifetime = NumberRange.new(0.55, 1.05)
+	emitter.Rate = 4 + tier
 	emitter.Speed = NumberRange.new(2, 5)
 	emitter.SpreadAngle = Vector2.new(180, 180)
 	emitter.Parent = core
 
-	-- Overhead BillboardGui with Name & Health Bar
+	-- Overhead BillboardGui with Name, Tier Power Hint & Health Bar
 	local bb = Instance.new("BillboardGui")
 	bb.Name = "MeteorBillboard"
-	bb.Size = UDim2.new(0, 150, 0, 48)
+	bb.Size = UDim2.new(0, 165, 0, 52)
 	bb.StudsOffset = Vector3.new(0, cfg.Size * 0.75 + 2.5, 0)
-	bb.MaxDistance = 120
+	bb.MaxDistance = 115
 	bb.AlwaysOnTop = false
 	bb.Parent = core
 
 	local title = Instance.new("TextLabel")
 	title.Size = UDim2.new(1, 0, 0, 20)
 	title.BackgroundTransparency = 1
-	title.Text = cfg.Name
+	title.Text = cfg.Name .. ((cfg.MinDamage or 0) > 0 and (" (" .. tostring(cfg.MinDamage) .. "+ PWR)") or "")
 	title.TextColor3 = cfg.GlowColor
 	title.TextStrokeTransparency = 0.2
 	title.Font = Enum.Font.FredokaOne
@@ -203,7 +270,7 @@ local function spawnMeteor(instant)
 	local barBg = Instance.new("Frame")
 	barBg.Name = "BarBg"
 	barBg.Size = UDim2.new(0.9, 0, 0, 11)
-	barBg.Position = UDim2.new(0.05, 0, 0, 22)
+	barBg.Position = UDim2.new(0.05, 0, 0, 23)
 	barBg.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
 	barBg.BorderSizePixel = 0
 	barBg.Parent = bb
@@ -226,7 +293,7 @@ local function spawnMeteor(instant)
 	local hpLabel = Instance.new("TextLabel")
 	hpLabel.Name = "HPLabel"
 	hpLabel.Size = UDim2.new(1, 0, 0, 14)
-	hpLabel.Position = UDim2.new(0, 0, 0, 34)
+	hpLabel.Position = UDim2.new(0, 0, 0, 36)
 	hpLabel.BackgroundTransparency = 1
 	hpLabel.Text = tostring(cfg.MaxHealth) .. " / " .. tostring(cfg.MaxHealth)
 	hpLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -242,7 +309,7 @@ local function spawnMeteor(instant)
 	if not instant then
 		task.spawn(function()
 			local fallTime = 0.65
-			local steps = 16
+			local steps = 14
 			for s = 1, steps do
 				if not model.Parent then return end
 				local alpha = s / steps
@@ -254,32 +321,58 @@ local function spawnMeteor(instant)
 				task.wait(fallTime / steps)
 			end
 			if model.Parent then
-				VisualFX:FireAllClients("ImpactRing", { Position = landPos, Color = cfg.GlowColor, Size = cfg.Size * 2.2 })
+				fireNearbyFX(landPos, 260, "ImpactRing", { Position = landPos, Color = cfg.GlowColor, Size = cfg.Size * 2.2 })
 			end
 		end)
 	end
 end
 
+-- Per-player tables (cleaned up on PlayerRemoving!)
+local lastDrillTime = {}
+local lastToughToast = {}
+local pieceCarry = {} -- Fractional accumulator so multi-hit & one-shot yields are 100% fair!
+
+Players.PlayerRemoving:Connect(function(player)
+	lastDrillTime[player] = nil
+	lastToughToast[player] = nil
+	pieceCarry[player] = nil
+end)
+
 -- Damage a meteor (called ONLY by on-foot Drills or Vehicle Plows — never Blasters!)
--- Pieces earned scale proportionally with HP removed * yieldMult * RebirthPieceMult,
--- so stronger drills & vehicles ALWAYS earn more pieces and faster!
 local function damageMeteor(meteorModel, player, damage, hitPos, yieldMult)
-	if not meteorModel or not meteorModel.Parent or meteorModel.Parent ~= meteorsFolder then return end
-	if meteorModel:GetAttribute("Broken") then return end
+	if not meteorModel or not meteorModel.Parent or meteorModel.Parent ~= meteorsFolder then return false end
+	if meteorModel:GetAttribute("Broken") then return false end
 
 	local core = meteorModel.PrimaryPart
-	if not core then return end
+	if not core then return false end
 
 	local tier = meteorModel:GetAttribute("Tier") or 1
 	local cfg = GameConfig.MeteorTiers[tier] or GameConfig.MeteorTiers[1]
 	local eventMult = CombatBridge.MeteorCreditMult or 1.0
-	local pieceValue = math.floor((cfg.PieceValue or 8) * eventMult)
+	local pieceValue = math.floor((cfg.PieceValue or 5) * eventMult)
 
-	-- If player's backpack + vehicle storage is already full, nudge them to HQ Sell Pad!
+	-- Tier Power Gate: prevents Starter Pickaxe from cheesing T3-T6 rocks!
+	local minDmg = cfg.MinDamage or 0
+	if minDmg > 0 and damage < minDmg then
+		if player then
+			local now = os.clock()
+			if not lastToughToast[player] or (now - lastToughToast[player]) > 2.2 then
+				lastToughToast[player] = now
+				ShopAction:FireClient(
+					player,
+					"Toast",
+					"⛏ " .. cfg.Name .. " is too tough! Needs " .. tostring(minDmg) .. "+ Power (upgrade Drill or Vehicle)!"
+				)
+			end
+		end
+		return false
+	end
+
+	-- If player's backpack + vehicle storage is already full, nudge them to HQ Sell Pad BEFORE firing laser/damage!
 	local p = player and PlayerState.Get(player)
 	if player and p and p.MeteorPieces >= PlayerState.GetMaxStorage(player) then
 		PlayerState.AddMeteorPieces(player, 1, pieceValue, hitPos or core.Position, "")
-		return
+		return false
 	end
 
 	local prevHp = meteorModel:GetAttribute("Health") or cfg.MaxHealth
@@ -289,18 +382,29 @@ local function damageMeteor(meteorModel, player, damage, hitPos, yieldMult)
 	meteorModel:SetAttribute("Health", newHp)
 	updateHealthBar(meteorModel)
 
+	-- Exact fractional yield accumulation (eliminates both the T6 floor exploit AND rounding drift!)
 	local toolYield = yieldMult or 1.0
 	local rebirthPieceMult = p and GameConfig.GetRebirthPieceMult(p.Rebirths) or 1.0
 	local hpFraction = actualDmg / maxHp
-	local earnedPieces = math.max(1, math.floor((cfg.BasePieces or 10) * hpFraction * toolYield * rebirthPieceMult + 0.5))
+	local exactPieces = (cfg.BasePieces or 8) * hpFraction * toolYield * rebirthPieceMult
+	local carry = (player and pieceCarry[player] or 0) + exactPieces
+	local earnedPieces = math.floor(carry)
+	if player then
+		pieceCarry[player] = carry - earnedPieces
+	end
 
-	VisualFX:FireAllClients("MineSparks", {
-		Position = hitPos or core.Position,
+	local fxPos = hitPos or core.Position
+	fireNearbyFX(fxPos, 220, "MineSparks", {
+		Position = fxPos,
 		Color = cfg.GlowColor,
 	})
 
-	-- Quick visual pulse on hit
-	local origSize = core.Size
+	-- Safe visual pulse using immutable OriginalSize (zero permanent shrinkage on concurrent hits!)
+	local origSize = Vector3.new(
+		core:GetAttribute("OrigX") or cfg.Size,
+		core:GetAttribute("OrigY") or (cfg.Size * 0.88),
+		core:GetAttribute("OrigZ") or cfg.Size
+	)
 	core.Size = origSize * 0.92
 	task.delay(0.08, function()
 		if core and core.Parent and not meteorModel:GetAttribute("Broken") then
@@ -311,16 +415,21 @@ local function damageMeteor(meteorModel, player, damage, hitPos, yieldMult)
 	if newHp <= 0 then
 		meteorModel:SetAttribute("Broken", true)
 		local pos = core.Position
-		-- +25% shatter completion bonus on top of the final hit's proportional yield!
-		local shatterBonus = math.max(1, math.floor((cfg.BasePieces or 10) * 0.25 * toolYield * rebirthPieceMult))
-		local totalFinalPieces = earnedPieces + shatterBonus
+		-- +25% shatter completion bonus + flush any remaining fractional carry >= 0.5!
+		local shatterExact = (cfg.BasePieces or 8) * 0.25 * toolYield * rebirthPieceMult
+		local finalCarry = (player and pieceCarry[player] or 0) + shatterExact
+		local bonusPieces = math.max(1, math.floor(finalCarry + 0.5))
+		if player then
+			pieceCarry[player] = 0
+		end
+		local totalFinalPieces = earnedPieces + bonusPieces
 		local label = eventMult > 1 and (cfg.Name .. " Shattered (2x Value!)") or (cfg.Name .. " Shattered!")
 		if player then
 			PlayerState.AddMeteorPieces(player, totalFinalPieces, pieceValue, pos, label)
 			PlayerState.RecordMeteor(player)
 		end
 
-		VisualFX:FireAllClients("MeteorBurst", {
+		fireNearbyFX(pos, 260, "MeteorBurst", {
 			Position = pos,
 			Color = cfg.GlowColor,
 			Size = cfg.Size,
@@ -328,26 +437,32 @@ local function damageMeteor(meteorModel, player, damage, hitPos, yieldMult)
 
 		meteorModel:Destroy()
 	else
-		if player then
-			PlayerState.AddMeteorPieces(player, earnedPieces, pieceValue, hitPos or core.Position, "")
+		if player and earnedPieces > 0 then
+			PlayerState.AddMeteorPieces(player, earnedPieces, pieceValue, fxPos, "")
 		end
 	end
+	return true
 end
 
 CombatBridge.DamageMeteor = damageMeteor
 
--- Dramatic staggered Meteor Shower wave (respects performance cap of 58 active meteors!)
+-- Dramatic staggered Meteor Shower wave (strictly respects SHOWER_CAP = 58!)
 CombatBridge.SpawnShowerWave = function(count)
 	local SHOWER_CAP = 58
 	task.spawn(function()
 		for _ = 1, (count or 18) do
 			local existing = meteorsFolder:GetChildren()
 			if #existing >= SHOWER_CAP then
+				local removed = false
 				for _, m in ipairs(existing) do
 					if (m:GetAttribute("Tier") or 1) == 1 then
 						m:Destroy()
+						removed = true
 						break
 					end
+				end
+				if not removed and existing[1] then
+					existing[1]:Destroy()
 				end
 			end
 			spawnMeteor(false)
@@ -355,9 +470,6 @@ CombatBridge.SpawnShowerWave = function(count)
 		end
 	end)
 end
-
--- Server cooldown tracking per player for on-foot Drill hits
-local lastDrillTime = {}
 
 MineHit.OnServerEvent:Connect(function(player, targetMeteor)
 	local profile = PlayerState.Get(player)
@@ -397,12 +509,16 @@ MineHit.OnServerEvent:Connect(function(player, targetMeteor)
 	end
 
 	if chosen and chosen.PrimaryPart then
-		VisualFX:FireAllClients("LaserBeam", {
-			From = hrp.Position + Vector3.new(0, 1, 0),
-			To = chosen.PrimaryPart.Position,
-			Color = drillCfg.Color,
-		})
-		damageMeteor(chosen, player, drillCfg.Damage, chosen.PrimaryPart.Position, drillCfg.YieldMult or 1.0)
+		local targetPos = chosen.PrimaryPart.Position
+		-- Only broadcast the mining laser beam if the hit actually landed (not blocked by full storage / power gate)!
+		local hitOk = damageMeteor(chosen, player, drillCfg.Damage, targetPos, drillCfg.YieldMult or 1.0)
+		if hitOk then
+			fireNearbyFX(hrp.Position, 220, "LaserBeam", {
+				From = hrp.Position + Vector3.new(0, 1, 0),
+				To = targetPos,
+				Color = drillCfg.Color,
+			})
+		end
 	end
 end)
 
