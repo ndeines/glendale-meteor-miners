@@ -949,7 +949,7 @@ def build_place():
     rs = XmlNode("ReplicatedStorage", "ReplicatedStorage")
     rs.add(make_script_node("ModuleScript", "GameConfig", "ReplicatedStorage/GameConfig.lua"))
     remotes = rs.add(make_folder("Remotes"))
-    for rname in ["MineHit", "FireBlaster", "ShopAction", "SpawnVehicle", "BossAlert", "VehicleFire", "VisualFX"]:
+    for rname in ["MineHit", "FireBlaster", "ShopAction", "SpawnVehicle", "BossAlert", "WorldEvent", "VehicleFire", "VisualFX"]:
         remotes.add(XmlNode("RemoteEvent", rname))
 
     # ServerScriptService
@@ -962,6 +962,7 @@ def build_place():
     sss.add(make_script_node("Script", "SlimeBattleManager", "ServerScriptService/SlimeBattleManager.server.lua"))
     sss.add(make_script_node("Script", "VehicleManager", "ServerScriptService/VehicleManager.server.lua"))
     sss.add(make_script_node("Script", "DogWalkingManager", "ServerScriptService/DogWalkingManager.server.lua"))
+    sss.add(make_script_node("Script", "WorldEventManager", "ServerScriptService/WorldEventManager.server.lua"))
 
     # StarterPlayer -> StarterPlayerScripts
     sp = XmlNode("StarterPlayer", "StarterPlayer")

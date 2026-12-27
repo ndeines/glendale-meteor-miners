@@ -270,7 +270,8 @@ local function damageMeteor(meteorModel, player, damage, hitPos)
 	local cfg = GameConfig.MeteorTiers[tier] or GameConfig.MeteorTiers[1]
 
 	-- Give a small chip reward on every hit so grinding feels immediately rewarding!
-	local chipReward = math.max(2, math.floor(cfg.Reward * 0.08))
+	local mult = CombatBridge.MeteorCreditMult or 1.0
+	local chipReward = math.max(2, math.floor(cfg.Reward * 0.08 * mult))
 	if player then
 		PlayerState.AddCredits(player, chipReward, hitPos or core.Position, "")
 	end
@@ -292,8 +293,10 @@ local function damageMeteor(meteorModel, player, damage, hitPos)
 	if hp <= 0 then
 		meteorModel:SetAttribute("Broken", true)
 		local pos = core.Position
+		local finalReward = math.floor(cfg.Reward * mult)
+		local label = mult > 1 and (cfg.Name .. " (2x SHOWER!)") or (cfg.Name .. " Cracked!")
 		if player then
-			PlayerState.AddCredits(player, cfg.Reward, pos, cfg.Name .. " Cracked!")
+			PlayerState.AddCredits(player, finalReward, pos, label)
 			PlayerState.RecordMeteor(player)
 		end
 
@@ -303,12 +306,32 @@ local function damageMeteor(meteorModel, player, damage, hitPos)
 			Size = cfg.Size,
 		})
 
-		-- Pop crystal shards briefly then destroy
 		meteorModel:Destroy()
 	end
 end
 
 CombatBridge.DamageMeteor = damageMeteor
+
+-- Dramatic staggered Meteor Shower wave (respects performance cap of 58 active meteors!)
+CombatBridge.SpawnShowerWave = function(count)
+	local SHOWER_CAP = 58
+	task.spawn(function()
+		for _ = 1, (count or 18) do
+			local existing = meteorsFolder:GetChildren()
+			if #existing >= SHOWER_CAP then
+				-- Recycle oldest Tier-1 meteor so fresh shower meteors always visibly rain down
+				for _, m in ipairs(existing) do
+					if (m:GetAttribute("Tier") or 1) == 1 then
+						m:Destroy()
+						break
+					end
+				end
+			end
+			spawnMeteor(false)
+			task.wait(0.65)
+		end
+	end)
+end
 
 -- Server cooldown tracking per player for on-foot Drill hits
 local lastDrillTime = {}

@@ -47,6 +47,7 @@
         "ShopAction": { "$className": "RemoteEvent" },
         "SpawnVehicle": { "$className": "RemoteEvent" },
         "BossAlert": { "$className": "RemoteEvent" },
+        "WorldEvent": { "$className": "RemoteEvent" },
         "VehicleFire": { "$className": "RemoteEvent" },
         "VisualFX": { "$className": "RemoteEvent" }
       }

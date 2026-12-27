@@ -268,7 +268,8 @@ local function damageMonster(monsterModel, player, damage, hitPos)
 	if hp <= 0 then
 		monsterModel:SetAttribute("Defeated", true)
 		local pos = body.Position
-		local reward = monsterModel:GetAttribute("Reward") or 60
+		local mult = CombatBridge.MonsterCreditMult or 1.0
+		local reward = math.floor((monsterModel:GetAttribute("Reward") or 60) * mult)
 
 		if isBoss then
 			for contributor, _ in pairs(bossContributors) do
@@ -285,8 +286,9 @@ local function damageMonster(monsterModel, player, damage, hitPos)
 			BossAlert:FireAllClients("Defeated", { Winner = player and player.Name or "Glendale Team" })
 			VisualFX:FireAllClients("MeteorBurst", { Position = pos, Color = Color3.fromRGB(255, 95, 35), Size = 28 })
 		else
+			local reason = mult > 1 and "Alien Invader Banished (2x!)" or "Monster Banished!"
 			if player then
-				PlayerState.AddCredits(player, reward, pos, "Monster Banished!")
+				PlayerState.AddCredits(player, reward, pos, reason)
 				PlayerState.RecordSlime(player)
 			end
 			VisualFX:FireAllClients("MeteorBurst", { Position = pos, Color = eyeColor, Size = 10 })
@@ -569,30 +571,71 @@ task.spawn(function()
 	end
 end)
 
--- Periodic Nibley Park Boss Event: THE OBSIDIAN DREAD TITAN!
-task.spawn(function()
-	task.wait(35)
-	while true do
-		if not activeBoss or not activeBoss.Parent then
-			bossContributors = {}
-			local playerCount = math.max(1, #Players:GetPlayers())
-			local bossHP = 2200 + (playerCount - 1) * 900
-			activeBoss = createMonsterModel({
-				Name = "OBSIDIAN DREAD TITAN",
-				HP = bossHP,
-				Reward = 1400,
-				ArmorColor = Color3.fromRGB(22, 18, 26),
-				SpikeColor = Color3.fromRGB(95, 24, 24),
-				EyeColor = Color3.fromRGB(255, 40, 30),
-			}, 475, -75, true)
-
-			BossAlert:FireAllClients("Spawned", {
-				Name = "OBSIDIAN DREAD TITAN",
-				HP = bossHP,
-				MaxHP = bossHP,
-				Location = "Nibley Park (East)",
+-- WorldEventManager hook: Alien UFO Invasion wave (beams fresh monsters down safely!)
+CombatBridge.SpawnInvasionWave = function(count, ufoPos)
+	local INVASION_CAP = 22
+	task.spawn(function()
+		for _ = 1, (count or 10) do
+			local nonBoss = {}
+			for _, m in ipairs(monstersFolder:GetChildren()) do
+				if not m:GetAttribute("IsBoss") then
+					table.insert(nonBoss, m)
+				end
+			end
+			if #nonBoss >= INVASION_CAP then
+				nonBoss[1]:Destroy()
+			end
+			local zCfg = MONSTER_ZONES[math.random(1, #MONSTER_ZONES)]
+			local x = math.random(zCfg.MinX, zCfg.MaxX)
+			local z = math.random(zCfg.MinZ, zCfg.MaxZ)
+			if math.abs(x) < 150 and z > -70 and z < 170 then
+				x = 460
+				z = -70
+			end
+			local landPos = Vector3.new(x, GameConfig.GetGroundY(x, z) + 3, z)
+			local beamFrom = ufoPos or Vector3.new(x, 145, z)
+			VisualFX:FireAllClients("LaserBeam", {
+				From = beamFrom,
+				To = landPos,
+				Color = Color3.fromRGB(95, 255, 80),
 			})
+			VisualFX:FireAllClients("ImpactRing", {
+				Position = landPos,
+				Color = Color3.fromRGB(95, 255, 80),
+				Size = 16,
+			})
+			createMonsterModel(zCfg, x, z, false)
+			task.wait(0.85)
 		end
-		task.wait(GameConfig.BossIntervalSeconds)
+	end)
+end
+
+-- WorldEventManager hook: Spawn the Obsidian Dread Titan Boss at Nibley Park!
+CombatBridge.SpawnDreadBoss = function()
+	if activeBoss and activeBoss.Parent then
+		return activeBoss
 	end
-end)
+	bossContributors = {}
+	local playerCount = math.max(1, #Players:GetPlayers())
+	local bossHP = 2200 + (playerCount - 1) * 900
+	activeBoss = createMonsterModel({
+		Name = "OBSIDIAN DREAD TITAN",
+		HP = bossHP,
+		Reward = 1400,
+		ArmorColor = Color3.fromRGB(22, 18, 26),
+		SpikeColor = Color3.fromRGB(95, 24, 24),
+		EyeColor = Color3.fromRGB(255, 40, 30),
+	}, 475, -75, true)
+
+	BossAlert:FireAllClients("Spawned", {
+		Name = "OBSIDIAN DREAD TITAN",
+		HP = bossHP,
+		MaxHP = bossHP,
+		Location = "Nibley Park (East)",
+	})
+	return activeBoss
+end
+
+CombatBridge.IsBossActive = function()
+	return activeBoss ~= nil and activeBoss.Parent ~= nil
+end
