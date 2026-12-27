@@ -37,8 +37,14 @@ local SPAWN_RECTS = {
 	-- Tier 3: Nibley Park (lawns, courts, playground perimeter!)
 	{ Tier = 3, MinX = 390,  MaxX = 565,  MinZ = -210, MaxZ = 75,   Weight = 4 },
 
-	-- Tier 4: Verdugo Foothills (northern mountain slopes & summit trails!)
-	{ Tier = 4, MinX = -530, MaxX = 530,  MinZ = -415, MaxZ = -295, Weight = 4 },
+	-- Tier 4: Verdugo Foothills lower/mid slope
+	{ Tier = 4, MinX = -530, MaxX = 530,  MinZ = -365, MaxZ = -290, Weight = 3 },
+
+	-- Tier 5: Verdugo Foothills upper ridge (Magma Monoliths!)
+	{ Tier = 5, MinX = -520, MaxX = 520,  MinZ = -418, MaxZ = -368, Weight = 3 },
+
+	-- Tier 6: Verdugo Summit Plateau (Huge Rift Cores for Tier 15-20 rigs!)
+	{ Tier = 6, MinX = -460, MaxX = 460,  MinZ = -445, MaxZ = -424, Weight = 2 },
 }
 
 local totalWeight = 0
@@ -254,8 +260,10 @@ local function spawnMeteor(instant)
 	end
 end
 
--- Damage a meteor (called by on-foot Drill, Blaster, or Vehicle Plow!)
-local function damageMeteor(meteorModel, player, damage, hitPos)
+-- Damage a meteor (called ONLY by on-foot Drills or Vehicle Plows — never Blasters!)
+-- Pieces earned scale proportionally with HP removed * yieldMult * RebirthPieceMult,
+-- so stronger drills & vehicles ALWAYS earn more pieces and faster!
+local function damageMeteor(meteorModel, player, damage, hitPos, yieldMult)
 	if not meteorModel or not meteorModel.Parent or meteorModel.Parent ~= meteorsFolder then return end
 	if meteorModel:GetAttribute("Broken") then return end
 
@@ -264,26 +272,27 @@ local function damageMeteor(meteorModel, player, damage, hitPos)
 
 	local tier = meteorModel:GetAttribute("Tier") or 1
 	local cfg = GameConfig.MeteorTiers[tier] or GameConfig.MeteorTiers[1]
-	local mult = CombatBridge.MeteorCreditMult or 1.0
-	local pieceValue = math.floor((cfg.PieceValue or 8) * mult)
+	local eventMult = CombatBridge.MeteorCreditMult or 1.0
+	local pieceValue = math.floor((cfg.PieceValue or 8) * eventMult)
 
 	-- If player's backpack + vehicle storage is already full, nudge them to HQ Sell Pad!
-	if player then
-		local p = PlayerState.Get(player)
-		if p and p.MeteorPieces >= PlayerState.GetMaxStorage(player) then
-			PlayerState.AddMeteorPieces(player, 1, pieceValue, hitPos or core.Position, "")
-			return
-		end
+	local p = player and PlayerState.Get(player)
+	if player and p and p.MeteorPieces >= PlayerState.GetMaxStorage(player) then
+		PlayerState.AddMeteorPieces(player, 1, pieceValue, hitPos or core.Position, "")
+		return
 	end
 
-	local hp = (meteorModel:GetAttribute("Health") or 0) - damage
-	meteorModel:SetAttribute("Health", hp)
+	local prevHp = meteorModel:GetAttribute("Health") or cfg.MaxHealth
+	local maxHp = math.max(1, meteorModel:GetAttribute("MaxHealth") or cfg.MaxHealth)
+	local actualDmg = math.min(prevHp, math.max(1, damage))
+	local newHp = prevHp - actualDmg
+	meteorModel:SetAttribute("Health", newHp)
 	updateHealthBar(meteorModel)
 
-	-- Collect meteor pieces on every hit!
-	if player then
-		PlayerState.AddMeteorPieces(player, cfg.HitPieces or 1, pieceValue, hitPos or core.Position, "")
-	end
+	local toolYield = yieldMult or 1.0
+	local rebirthPieceMult = p and GameConfig.GetRebirthPieceMult(p.Rebirths) or 1.0
+	local hpFraction = actualDmg / maxHp
+	local earnedPieces = math.max(1, math.floor((cfg.BasePieces or 10) * hpFraction * toolYield * rebirthPieceMult + 0.5))
 
 	VisualFX:FireAllClients("MineSparks", {
 		Position = hitPos or core.Position,
@@ -299,12 +308,15 @@ local function damageMeteor(meteorModel, player, damage, hitPos)
 		end
 	end)
 
-	if hp <= 0 then
+	if newHp <= 0 then
 		meteorModel:SetAttribute("Broken", true)
 		local pos = core.Position
-		local label = mult > 1 and (cfg.Name .. " Shattered (2x Value!)") or (cfg.Name .. " Shattered!")
+		-- +25% shatter completion bonus on top of the final hit's proportional yield!
+		local shatterBonus = math.max(1, math.floor((cfg.BasePieces or 10) * 0.25 * toolYield * rebirthPieceMult))
+		local totalFinalPieces = earnedPieces + shatterBonus
+		local label = eventMult > 1 and (cfg.Name .. " Shattered (2x Value!)") or (cfg.Name .. " Shattered!")
 		if player then
-			PlayerState.AddMeteorPieces(player, cfg.BreakPieces or 5, pieceValue, pos, label)
+			PlayerState.AddMeteorPieces(player, totalFinalPieces, pieceValue, pos, label)
 			PlayerState.RecordMeteor(player)
 		end
 
@@ -315,6 +327,10 @@ local function damageMeteor(meteorModel, player, damage, hitPos)
 		})
 
 		meteorModel:Destroy()
+	else
+		if player then
+			PlayerState.AddMeteorPieces(player, earnedPieces, pieceValue, hitPos or core.Position, "")
+		end
 	end
 end
 
@@ -327,7 +343,6 @@ CombatBridge.SpawnShowerWave = function(count)
 		for _ = 1, (count or 18) do
 			local existing = meteorsFolder:GetChildren()
 			if #existing >= SHOWER_CAP then
-				-- Recycle oldest Tier-1 meteor so fresh shower meteors always visibly rain down
 				for _, m in ipairs(existing) do
 					if (m:GetAttribute("Tier") or 1) == 1 then
 						m:Destroy()
@@ -359,7 +374,6 @@ MineHit.OnServerEvent:Connect(function(player, targetMeteor)
 	local hrp = char and char:FindFirstChild("HumanoidRootPart")
 	if not hrp then return end
 
-	-- If client didn't click an exact meteor, automatically pick the closest meteor within drill range!
 	local chosen = nil
 	if typeof(targetMeteor) == "Instance" and targetMeteor:IsA("Model") and targetMeteor.Parent == meteorsFolder then
 		local core = targetMeteor.PrimaryPart
@@ -388,7 +402,7 @@ MineHit.OnServerEvent:Connect(function(player, targetMeteor)
 			To = chosen.PrimaryPart.Position,
 			Color = drillCfg.Color,
 		})
-		damageMeteor(chosen, player, drillCfg.Damage, chosen.PrimaryPart.Position)
+		damageMeteor(chosen, player, drillCfg.Damage, chosen.PrimaryPart.Position, drillCfg.YieldMult or 1.0)
 	end
 end)
 

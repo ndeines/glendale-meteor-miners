@@ -618,6 +618,26 @@ def build_glendale_map(workspace_node):
     add_ns_road("RossmoyneVerdugoRd", 220, width=26)
     add_ns_road("DonJoseParkRd", 360, width=22, z_start=-260, z_end=160)  # Borders Nibley Park
 
+    # Glowing Cyan Road Turbo Boost Pads along Mountain St, Glenoaks Blvd & N. Brand Blvd!
+    boost_pads = roads.add(make_folder("BoostPads"))
+    boost_specs = [
+        # (name, x, z, sx, sz)
+        ("BoostPad_MountainW", -280, -80, 22, 14),
+        ("BoostPad_MountainE",  280, -80, 22, 14),
+        ("BoostPad_GlenoaksW1", -270, 152, 20, 10),
+        ("BoostPad_GlenoaksW2", -270, 168, 20, 10),
+        ("BoostPad_GlenoaksE1",  140, 152, 20, 10),
+        ("BoostPad_GlenoaksE2",  140, 168, 20, 10),
+        ("BoostPad_BrandN1",     -9, -170, 10, 20),
+        ("BoostPad_BrandN2",      9, -170, 10, 20),
+        ("BoostPad_BrandS1",     -9,  250, 10, 20),
+        ("BoostPad_BrandS2",      9,  250, 10, 20),
+    ]
+    for bname, bx, bz, bsx, bsz in boost_specs:
+        bpad = make_part(bname, (bx, 0.28, bz), (bsx, 0.14, bsz), (45, 225, 255), material="Neon", can_collide=False)
+        add_surface_sign(bpad, ">> TURBO >>", bg_rgb=(12, 85, 135), text_rgb=(255, 245, 110), face="Top")
+        boost_pads.add(bpad)
+
     # 4. BRAND BLVD METEOR HQ & MULTIPLAYER GARAGE PLAZA (Center Hub: X=-120..120, Z=-50..130)
     hq = gmap.add(make_folder("BrandBlvdHQ"))
     hq.add(make_part("HQ_PlazaPad", (0, 0.18, 40), (210, 0.3, 155), (216, 218, 224), material="Pavement"))
@@ -643,7 +663,7 @@ def build_glendale_map(workspace_node):
 
     # Glowing Emerald Drive-In SELL PAD (East side of HQ Plaza — step or drive straight over to cash in!)
     sell_pad = make_part("SellPad", (64, 0.45, 22), (32, 0.5, 32), (55, 235, 110), material="Neon")
-    add_surface_sign(sell_pad, "$ SELL METEORS $\nDRIVE OR STEP HERE!", bg_rgb=(18, 92, 46), text_rgb=(255, 245, 110), face="Top")
+    add_surface_sign(sell_pad, "$ SELL METEORS $\n+25% DRIVE-IN BONUS!", bg_rgb=(18, 92, 46), text_rgb=(255, 245, 110), face="Top")
     hq.add(sell_pad)
 
     # Tall Sell Refinery Arch + soft green sky beacon so kids can spot HQ Sell Pad from across Glendale!
@@ -667,17 +687,31 @@ def build_glendale_map(workspace_node):
         )
     )
 
+    # 6 Personal HQ Refinery Plots (auto-assigned to players on join by PlotManager!)
+    ref_plots = hq.add(make_folder("RefineryPlots"))
+    plot_coords = [
+        (-76, 94),
+        (-30, 94),
+        (30, 94),
+        (76, 94),
+        (-128, 36),
+        (128, 36),
+    ]
+    for idx, (px, pz) in enumerate(plot_coords, start=1):
+        ref_plots.add(make_part(f"Plot_{idx}", (px, 0.36, pz), (34, 0.4, 30), (54, 62, 82), material="Concrete"))
+        ref_plots.add(make_part(f"PlotTrim_{idx}", (px, 0.38, pz), (35.2, 0.25, 31.2), (65, 200, 255), material="Neon", can_collide=False))
+
     # HQ Rooftop Banner Sign
     hq_sign = make_part("HQ_MainSign", (0, 35, -2), (76, 12, 2.0), (22, 32, 58), material="SmoothPlastic")
     add_surface_sign(hq_sign, "GLENDALE METEOR MINERS HQ", bg_rgb=(22, 32, 58), text_rgb=(255, 225, 70), face="Front")
     add_surface_sign(hq_sign, "GLENDALE METEOR MINERS HQ", bg_rgb=(22, 32, 58), text_rgb=(255, 225, 70), face="Back")
     hq.add(hq_sign)
 
-    # Helpful Welcome Board on South-West corner of HQ Plaza
-    guide_board = make_part("HQ_GuideSign", (-64, 8.5, 80), (32, 13, 1.5), (26, 36, 62), material="SmoothPlastic", rot=(0, 20, 0))
+    # Helpful Welcome Board on North-West side of HQ Plaza (clear of all 6 Refinery Plots!)
+    guide_board = make_part("HQ_GuideSign", (-68, 8.5, -16), (34, 13, 1.5), (26, 36, 62), material="SmoothPlastic", rot=(0, -18, 0))
     add_surface_sign(
         guide_board,
-        "1. MINE METEOR PIECES\n2. RETURN TO GREEN SELL PAD FOR $\n3. UPGRADE BACKPACKS & VEHICLES!",
+        "1. DRILL METEORS -> SELL AT GREEN PAD (+25% IN VEHICLE!)\n2. UPGRADE YOUR HQ REFINERY PLOT FOR PASSIVE $!\n3. REACH $25K FOR COSMIC REBIRTH MULTIPLIERS!",
         bg_rgb=(26, 36, 62),
         text_rgb=(170, 240, 255),
         face="Front",
@@ -861,8 +895,8 @@ def build_glendale_map(workspace_node):
     for px in range(-540, 560, 75):
         if abs(px) > 35:
             make_palm_tree(trees, px, 0.25, 160, height=22.0)
-    # Palms framing Mark Keppel & HQ Plaza
-    for px, pz in [(-398, -140), (-398, -50), (-398, 40), (-398, 120), (-95, 40), (95, 40), (-95, 110), (95, 110)]:
+    # Palms framing Mark Keppel & HQ Plaza (clear of all 6 Refinery Plots!)
+    for px, pz in [(-398, -140), (-398, -50), (-398, 40), (-398, 120), (-108, -28), (108, -28), (-108, 120), (108, 120)]:
         make_palm_tree(trees, px, 0.0, pz, height=21.0)
     # Shady Oak Trees in Nibley Park & Rossmoyne!
     for tx, tz, sc in [
@@ -983,6 +1017,7 @@ def build_place():
     sss.add(make_script_node("ModuleScript", "PlayerState", "ServerScriptService/PlayerState.lua"))
     sss.add(make_script_node("ModuleScript", "CombatBridge", "ServerScriptService/CombatBridge.lua"))
     sss.add(make_script_node("Script", "PlayerDataManager", "ServerScriptService/PlayerDataManager.server.lua"))
+    sss.add(make_script_node("Script", "PlotManager", "ServerScriptService/PlotManager.server.lua"))
     sss.add(make_script_node("Script", "ToolManager", "ServerScriptService/ToolManager.server.lua"))
     sss.add(make_script_node("Script", "MeteorManager", "ServerScriptService/MeteorManager.server.lua"))
     sss.add(make_script_node("Script", "SlimeBattleManager", "ServerScriptService/SlimeBattleManager.server.lua"))

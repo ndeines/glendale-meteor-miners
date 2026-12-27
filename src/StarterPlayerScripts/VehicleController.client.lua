@@ -15,6 +15,22 @@ local VehicleFire = Remotes:WaitForChild("VehicleFire")
 local currentSeat = nil
 local currentModel = nil
 local boosting = false
+local roadTurboUntil = 0
+local boostPadList = {}
+
+-- Cache Road Turbo Boost Pads once map loads
+task.spawn(function()
+	local gmap = workspace:WaitForChild("GlendaleMap", 15)
+	local roads = gmap and gmap:WaitForChild("Roads", 15)
+	local bpFolder = roads and roads:WaitForChild("BoostPads", 15)
+	if bpFolder then
+		for _, child in ipairs(bpFolder:GetChildren()) do
+			if child:IsA("BasePart") then
+				table.insert(boostPadList, child)
+			end
+		end
+	end
+end)
 
 -- Sleek bottom Driving Controls Bar (only visible while driving!)
 local gui = Instance.new("ScreenGui")
@@ -23,8 +39,8 @@ gui.ResetOnSpawn = false
 gui.Parent = player:WaitForChild("PlayerGui")
 
 local driveBar = Instance.new("Frame")
-driveBar.Size = UDim2.new(0, 440, 0, 62)
-driveBar.Position = UDim2.new(0.5, -220, 1, -76)
+driveBar.Size = UDim2.new(0, 460, 0, 62)
+driveBar.Position = UDim2.new(0.5, -230, 1, -76)
 driveBar.BackgroundColor3 = Color3.fromRGB(20, 26, 44)
 driveBar.BackgroundTransparency = 0.12
 driveBar.Visible = false
@@ -39,24 +55,24 @@ st.Thickness = 2
 st.Parent = driveBar
 
 local hintLbl = Instance.new("TextLabel")
-hintLbl.Size = UDim2.new(0.52, 0, 1, 0)
+hintLbl.Size = UDim2.new(0.54, 0, 1, 0)
 hintLbl.Position = UDim2.new(0.03, 0, 0, 0)
 hintLbl.BackgroundTransparency = 1
-hintLbl.Text = "Drive into Meteors to Mine!\nWASD Drive • Shift Boost"
+hintLbl.Text = "Ram Meteors to Scoop! (+25% Drive-In Sell)\nWASD Drive • Shift Boost • Road Turbo Pads!"
 hintLbl.TextColor3 = Color3.fromRGB(220, 240, 255)
 hintLbl.Font = Enum.Font.GothamBold
-hintLbl.TextSize = 13
+hintLbl.TextSize = 12
 hintLbl.TextXAlignment = Enum.TextXAlignment.Left
 hintLbl.Parent = driveBar
 
 local fireBtn = Instance.new("TextButton")
 fireBtn.Size = UDim2.new(0, 96, 0, 42)
-fireBtn.Position = UDim2.new(0.56, 0, 0.5, -21)
+fireBtn.Position = UDim2.new(0.58, 0, 0.5, -21)
 fireBtn.BackgroundColor3 = Color3.fromRGB(235, 75, 195)
-fireBtn.Text = "🫧 FIRE (F)"
+fireBtn.Text = "🫧 BLAST (F)"
 fireBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 fireBtn.Font = Enum.Font.FredokaOne
-fireBtn.TextSize = 15
+fireBtn.TextSize = 14
 fireBtn.Parent = driveBar
 local fc = Instance.new("UICorner")
 fc.CornerRadius = UDim.new(0, 10)
@@ -64,7 +80,7 @@ fc.Parent = fireBtn
 
 local boostBtn = Instance.new("TextButton")
 boostBtn.Size = UDim2.new(0, 90, 0, 42)
-boostBtn.Position = UDim2.new(0.79, 0, 0.5, -21)
+boostBtn.Position = UDim2.new(0.80, 0, 0.5, -21)
 boostBtn.BackgroundColor3 = Color3.fromRGB(255, 165, 35)
 boostBtn.Text = "⚡ BOOST"
 boostBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -121,6 +137,7 @@ local function hookCharacter(char)
 			currentSeat = nil
 			currentModel = nil
 			boosting = false
+			roadTurboUntil = 0
 			driveBar.Visible = false
 		end
 	end)
@@ -129,13 +146,26 @@ end
 if player.Character then hookCharacter(player.Character) end
 player.CharacterAdded:Connect(hookCharacter)
 
--- Smooth 60fps arcade vehicle drive loop!
+-- Smooth 60fps arcade vehicle drive loop with Road Turbo Boost Pads!
 RunService.Heartbeat:Connect(function()
 	if not currentSeat or not currentModel or not currentModel.PrimaryPart then return end
 	local chassis = currentModel.PrimaryPart
 	local lv = chassis:FindFirstChild("DriveVelocity")
 	local av = chassis:FindFirstChild("TurnVelocity")
 	if not lv or not av then return end
+
+	local now = os.clock()
+	local cPos = chassis.Position
+	for _, pad in ipairs(boostPadList) do
+		if pad and pad.Parent then
+			local dx = cPos.X - pad.Position.X
+			local dz = cPos.Z - pad.Position.Z
+			if (dx * dx + dz * dz) <= 144 then -- within 12 studs
+				roadTurboUntil = now + 2.5
+				break
+			end
+		end
+	end
 
 	local maxSpeed = currentModel:GetAttribute("MaxSpeed") or 56
 	local boostSpeed = currentModel:GetAttribute("BoostSpeed") or 76
@@ -144,7 +174,12 @@ RunService.Heartbeat:Connect(function()
 	local throttle = currentSeat.ThrottleFloat
 	local steer = currentSeat.SteerFloat
 
+	local turboActive = now < roadTurboUntil
 	local speed = boosting and boostSpeed or maxSpeed
+	if turboActive then
+		speed = speed * 1.35
+	end
+
 	local forward = chassis.CFrame.LookVector
 	local flatForward = Vector3.new(forward.X, 0, forward.Z)
 	if flatForward.Magnitude > 0.01 then
@@ -160,5 +195,13 @@ RunService.Heartbeat:Connect(function()
 	local turnSign = throttle < -0.1 and 1 or -1
 	av.AngularVelocity = Vector3.new(0, steer * turnSpeed * turnSign, 0)
 
-	boostBtn.BackgroundColor3 = boosting and Color3.fromRGB(255, 95, 50) or Color3.fromRGB(255, 165, 35)
+	if turboActive then
+		boostBtn.BackgroundColor3 = Color3.fromRGB(45, 225, 255)
+		boostBtn.Text = "⚡ TURBO!"
+		st.Color = Color3.fromRGB(255, 235, 70)
+	else
+		boostBtn.BackgroundColor3 = boosting and Color3.fromRGB(255, 95, 50) or Color3.fromRGB(255, 165, 35)
+		boostBtn.Text = "⚡ BOOST"
+		st.Color = Color3.fromRGB(70, 220, 255)
+	end
 end)

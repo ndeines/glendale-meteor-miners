@@ -344,11 +344,6 @@ local function fireProjectile(player, origin, dir, cfg)
 			if model and model.Parent == monstersFolder then
 				damageMonster(model, player, damage, endPos)
 				hitSomething = true
-			elseif model and model.Parent == workspace:FindFirstChild("Meteors") then
-				if CombatBridge.DamageMeteor then
-					CombatBridge.DamageMeteor(model, player, math.floor(damage * 0.45), endPos)
-				end
-				hitSomething = true
 			elseif model and Players:GetPlayerFromCharacter(model) then
 				-- Playful non-violent friend bounce (zero damage!)
 				local otherPlr = Players:GetPlayerFromCharacter(model)
@@ -611,17 +606,39 @@ CombatBridge.SpawnInvasionWave = function(count, ufoPos)
 end
 
 -- WorldEventManager hook: Spawn the Obsidian Dread Titan Boss at Nibley Park!
+-- Dynamically scales HP & Cash payout to the server's strongest gear so it stays exciting at every tier!
 CombatBridge.SpawnDreadBoss = function()
 	if activeBoss and activeBoss.Parent then
 		return activeBoss
 	end
 	bossContributors = {}
-	local playerCount = math.max(1, #Players:GetPlayers())
-	local bossHP = 2200 + (playerCount - 1) * 900
+	local players = Players:GetPlayers()
+	local playerCount = math.max(1, #players)
+
+	local maxServerDps = 120
+	for _, plr in ipairs(players) do
+		local prof = PlayerState.Get(plr)
+		if prof then
+			local bCfg = GameConfig.Blasters[prof.BlasterLevel] or GameConfig.Blasters[1]
+			local bDps = (bCfg.Damage * (bCfg.Projectiles or 1)) / math.max(0.15, bCfg.Cooldown)
+			if bDps > maxServerDps then maxServerDps = bDps end
+			if prof.EquippedVehicle and prof.EquippedVehicle > 0 then
+				local vCfg = GameConfig.Vehicles[prof.EquippedVehicle]
+				if vCfg then
+					local vDps = (vCfg.BlasterDamage or 35) / 0.28
+					if vDps > maxServerDps then maxServerDps = vDps end
+				end
+			end
+		end
+	end
+
+	local bossHP = math.floor(1800 + maxServerDps * 14 + (playerCount - 1) * 1800)
+	local bossReward = math.floor(1200 + maxServerDps * 2.2)
+
 	activeBoss = createMonsterModel({
 		Name = "OBSIDIAN DREAD TITAN",
 		HP = bossHP,
-		Reward = 1400,
+		Reward = bossReward,
 		ArmorColor = Color3.fromRGB(22, 18, 26),
 		SpikeColor = Color3.fromRGB(95, 24, 24),
 		EyeColor = Color3.fromRGB(255, 40, 30),

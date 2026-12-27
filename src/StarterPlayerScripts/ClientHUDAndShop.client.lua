@@ -235,12 +235,12 @@ eventBarFill.Parent = eventBarBg
 corner(eventBarFill, 6)
 
 -- =====================================================================
--- RIGHT-SIDE HUD STACK: CASH ($) + CARGO STORAGE + LOCATION + DOGS!
+-- RIGHT-SIDE HUD STACK: CASH ($) + CARGO STORAGE + LOCATION + DOGS + VAULT!
 -- =====================================================================
 local rightPanel = Instance.new("Frame")
 rightPanel.Name = "RightStatusPanel"
 rightPanel.AnchorPoint = Vector2.new(1, 0)
-rightPanel.Size = UDim2.new(0, 246, 0, 245)
+rightPanel.Size = UDim2.new(0, 252, 0, 305)
 rightPanel.Position = UDim2.new(1, -14, 0, 148)
 rightPanel.BackgroundTransparency = 1
 rightPanel.Parent = gui
@@ -260,10 +260,10 @@ end
 
 local rightLayout = Instance.new("UIListLayout")
 rightLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
-rightLayout.Padding = UDim.new(0, 8)
+rightLayout.Padding = UDim.new(0, 7)
 rightLayout.Parent = rightPanel
 
--- Right Card 1: US Cash ($) Counter with American Dollar Bill Icon!
+-- Right Card 1: US Cash ($) Counter with American Dollar Bill Icon + Rebirth Badge!
 local cashCard = Instance.new("Frame")
 cashCard.Size = UDim2.new(1, 0, 0, 48)
 cashCard.BackgroundColor3 = Color3.fromRGB(14, 22, 32)
@@ -279,6 +279,19 @@ cashIconHolder.BackgroundTransparency = 1
 cashIconHolder.Parent = cashCard
 drawAmericanCashIcon(cashIconHolder)
 
+local rebirthPill = Instance.new("TextLabel")
+rebirthPill.Name = "RebirthPill"
+rebirthPill.Size = UDim2.new(0, 36, 0, 22)
+rebirthPill.Position = UDim2.new(0, 52, 0.5, -11)
+rebirthPill.BackgroundColor3 = Color3.fromRGB(255, 195, 45)
+rebirthPill.Text = "R1"
+rebirthPill.TextColor3 = Color3.fromRGB(22, 18, 10)
+rebirthPill.Font = Enum.Font.GothamBlack
+rebirthPill.TextSize = 12
+rebirthPill.Visible = false
+rebirthPill.Parent = cashCard
+corner(rebirthPill, 6)
+
 local cashLabel = Instance.new("TextLabel")
 cashLabel.Name = "CashLabel"
 cashLabel.Size = UDim2.new(1, -60, 1, 0)
@@ -289,7 +302,7 @@ cashLabel.TextColor3 = Color3.fromRGB(115, 250, 140)
 cashLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
 cashLabel.TextStrokeTransparency = 0.2
 cashLabel.Font = Enum.Font.FredokaOne
-cashLabel.TextSize = 24
+cashLabel.TextSize = 23
 cashLabel.TextXAlignment = Enum.TextXAlignment.Right
 cashLabel.Parent = cashCard
 
@@ -349,7 +362,7 @@ cargoHint.Parent = cargoBarBg
 
 -- Right Card 3: Glendale Zone + Compact Compass
 local zoneCard = Instance.new("Frame")
-zoneCard.Size = UDim2.new(1, 0, 0, 54)
+zoneCard.Size = UDim2.new(1, 0, 0, 52)
 zoneCard.BackgroundColor3 = Color3.fromRGB(14, 20, 34)
 zoneCard.BackgroundTransparency = 0.04
 zoneCard.Parent = rightPanel
@@ -358,8 +371,8 @@ stroke(zoneCard, Color3.fromRGB(80, 195, 255), 1.8)
 
 local zoneLabel = Instance.new("TextLabel")
 zoneLabel.Name = "ZoneLabel"
-zoneLabel.Size = UDim2.new(1, -20, 0, 24)
-zoneLabel.Position = UDim2.new(0, 10, 0, 5)
+zoneLabel.Size = UDim2.new(1, -20, 0, 23)
+zoneLabel.Position = UDim2.new(0, 10, 0, 4)
 zoneLabel.BackgroundTransparency = 1
 zoneLabel.Text = "📍 Brand Blvd HQ Plaza"
 zoneLabel.TextColor3 = Color3.fromRGB(185, 235, 255)
@@ -372,7 +385,7 @@ zoneLabel.Parent = zoneCard
 
 local compassLabel = Instance.new("TextLabel")
 compassLabel.Size = UDim2.new(1, -20, 0, 18)
-compassLabel.Position = UDim2.new(0, 10, 0, 30)
+compassLabel.Position = UDim2.new(0, 10, 0, 29)
 compassLabel.BackgroundTransparency = 1
 compassLabel.Text = "W: Keppel • N: Verdugo • E: Nibley"
 compassLabel.TextColor3 = Color3.fromRGB(180, 198, 225)
@@ -381,14 +394,14 @@ compassLabel.TextSize = 11
 compassLabel.TextXAlignment = Enum.TextXAlignment.Right
 compassLabel.Parent = zoneCard
 
--- Right Card 4: Dog Walking Pack Counter
+-- Right Card 4: Dog Walking Pack Counter (+ Happy Pup Buff badge!)
 local dogCard = Instance.new("Frame")
 dogCard.Size = UDim2.new(1, 0, 0, 34)
 dogCard.BackgroundColor3 = Color3.fromRGB(14, 20, 34)
 dogCard.BackgroundTransparency = 0.04
 dogCard.Parent = rightPanel
 corner(dogCard, 10)
-stroke(dogCard, Color3.fromRGB(245, 190, 75), 1.8)
+local dogStroke = stroke(dogCard, Color3.fromRGB(245, 190, 75), 1.8)
 
 local dogBadge = Instance.new("TextLabel")
 dogBadge.Name = "DogBadge"
@@ -398,9 +411,31 @@ dogBadge.BackgroundTransparency = 1
 dogBadge.Text = "🐕 0/1 Dogs Walking"
 dogBadge.TextColor3 = Color3.fromRGB(255, 232, 145)
 dogBadge.Font = Enum.Font.GothamBold
-dogBadge.TextSize = 13
+dogBadge.TextSize = 12
 dogBadge.TextXAlignment = Enum.TextXAlignment.Right
 dogBadge.Parent = dogCard
+
+-- Right Card 5: HQ Refinery Vault Counter (visible once Plot Dropper is unlocked!)
+local vaultCard = Instance.new("Frame")
+vaultCard.Size = UDim2.new(1, 0, 0, 34)
+vaultCard.BackgroundColor3 = Color3.fromRGB(14, 24, 34)
+vaultCard.BackgroundTransparency = 0.04
+vaultCard.Visible = false
+vaultCard.Parent = rightPanel
+corner(vaultCard, 10)
+stroke(vaultCard, Color3.fromRGB(70, 235, 145), 1.8)
+
+local vaultBadge = Instance.new("TextLabel")
+vaultBadge.Name = "VaultBadge"
+vaultBadge.Size = UDim2.new(1, -20, 1, 0)
+vaultBadge.Position = UDim2.new(0, 10, 0, 0)
+vaultBadge.BackgroundTransparency = 1
+vaultBadge.Text = "🏭 HQ Vault: $0 ($0/s)"
+vaultBadge.TextColor3 = Color3.fromRGB(125, 255, 165)
+vaultBadge.Font = Enum.Font.GothamBold
+vaultBadge.TextSize = 12
+vaultBadge.TextXAlignment = Enum.TextXAlignment.Right
+vaultBadge.Parent = vaultCard
 
 -- =====================================================================
 -- LEFT-SIDE ACTION DOCK WITH CRISP VISUAL ICON BADGES!
@@ -467,8 +502,8 @@ end
 
 -- TOAST MESSAGE BANNER
 local toastLabel = Instance.new("TextLabel")
-toastLabel.Size = UDim2.new(0, 500, 0, 44)
-toastLabel.Position = UDim2.new(0.5, -250, 1, -135)
+toastLabel.Size = UDim2.new(0, 520, 0, 44)
+toastLabel.Position = UDim2.new(0.5, -260, 1, -135)
 toastLabel.BackgroundColor3 = Color3.fromRGB(14, 20, 34)
 toastLabel.BackgroundTransparency = 0.05
 toastLabel.Text = ""
@@ -476,7 +511,7 @@ toastLabel.TextColor3 = Color3.fromRGB(145, 255, 165)
 toastLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
 toastLabel.TextStrokeTransparency = 0.2
 toastLabel.Font = Enum.Font.GothamBold
-toastLabel.TextSize = 15
+toastLabel.TextSize = 14
 toastLabel.Visible = false
 toastLabel.Parent = gui
 corner(toastLabel, 12)
@@ -495,11 +530,11 @@ local function showToast(msg)
 	end)
 end
 
--- 5-TAB SHOP & GARAGE MODAL (Vehicles | Backpacks | Drills | Blasters | Leashes)
+-- 7-TAB SHOP, HQ PLOT & COSMIC REBIRTH MODAL!
 local shopModal = Instance.new("Frame")
 shopModal.Name = "ShopModal"
-shopModal.Size = UDim2.new(0, 680, 0, 468)
-shopModal.Position = UDim2.new(0.5, -340, 0.5, -234)
+shopModal.Size = UDim2.new(0, 740, 0, 480)
+shopModal.Position = UDim2.new(0.5, -370, 0.5, -240)
 shopModal.BackgroundColor3 = Color3.fromRGB(14, 19, 32)
 shopModal.Visible = false
 shopModal.Parent = gui
@@ -510,7 +545,7 @@ local shopHeader = Instance.new("TextLabel")
 shopHeader.Size = UDim2.new(1, -70, 0, 46)
 shopHeader.Position = UDim2.new(0, 18, 0, 6)
 shopHeader.BackgroundTransparency = 1
-shopHeader.Text = "GLENDALE HQ SHOP & GARAGE"
+shopHeader.Text = "GLENDALE HQ SHOP, PLOT & REBIRTH"
 shopHeader.TextColor3 = Color3.fromRGB(115, 250, 140)
 shopHeader.Font = Enum.Font.FredokaOne
 shopHeader.TextSize = 23
@@ -527,24 +562,21 @@ closeBtn.Font = Enum.Font.GothamBlack
 closeBtn.TextSize = 18
 closeBtn.Parent = shopModal
 corner(closeBtn, 10)
-closeBtn.MouseButton1Click:Connect(function()
-	shopModal.Visible = false
-end)
 
 local tabRow = Instance.new("Frame")
-tabRow.Size = UDim2.new(1, -32, 0, 42)
+tabRow.Size = UDim2.new(1, -32, 0, 40)
 tabRow.Position = UDim2.new(0, 16, 0, 56)
 tabRow.BackgroundTransparency = 1
 tabRow.Parent = shopModal
 
 local tabLayout = Instance.new("UIListLayout")
 tabLayout.FillDirection = Enum.FillDirection.Horizontal
-tabLayout.Padding = UDim.new(0, 6)
+tabLayout.Padding = UDim.new(0, 5)
 tabLayout.Parent = tabRow
 
 local listScroll = Instance.new("ScrollingFrame")
-listScroll.Size = UDim2.new(1, -32, 1, -116)
-listScroll.Position = UDim2.new(0, 16, 0, 106)
+listScroll.Size = UDim2.new(1, -32, 1, -114)
+listScroll.Position = UDim2.new(0, 16, 0, 104)
 listScroll.BackgroundTransparency = 1
 listScroll.ScrollBarThickness = 8
 listScroll.ScrollBarImageColor3 = Color3.fromRGB(95, 195, 255)
@@ -558,10 +590,26 @@ listLayout.Parent = listScroll
 local currentTab = "Vehicles"
 local tabButtons = {}
 local currentCash = 0
+local rebirthConfirmUntil = 0
+
+closeBtn.MouseButton1Click:Connect(function()
+	shopModal.Visible = false
+	rebirthConfirmUntil = 0
+end)
 
 local function hasOwnedVehicle(vId)
 	local s = player:GetAttribute("OwnedVehicles") or ""
 	return string.find(s, "," .. tostring(vId) .. ",", 1, true) ~= nil
+end
+
+local function makeCustomCard(height, accentColor)
+	local card = Instance.new("Frame")
+	card.Size = UDim2.new(1, -14, 0, height)
+	card.BackgroundColor3 = Color3.fromRGB(22, 30, 48)
+	card.Parent = listScroll
+	corner(card, 12)
+	stroke(card, accentColor or Color3.fromRGB(80, 195, 255), 1.8)
+	return card
 end
 
 local function rebuildShopList()
@@ -571,8 +619,16 @@ local function rebuildShopList()
 
 	for tName, btn in pairs(tabButtons) do
 		if tName == currentTab then
-			btn.BackgroundColor3 = Color3.fromRGB(38, 138, 240)
-			btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+			if tName == "Rebirth" then
+				btn.BackgroundColor3 = Color3.fromRGB(235, 165, 35)
+				btn.TextColor3 = Color3.fromRGB(20, 16, 10)
+			elseif tName == "Plot" then
+				btn.BackgroundColor3 = Color3.fromRGB(36, 178, 105)
+				btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+			else
+				btn.BackgroundColor3 = Color3.fromRGB(38, 138, 240)
+				btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+			end
 		else
 			btn.BackgroundColor3 = Color3.fromRGB(28, 36, 56)
 			btn.TextColor3 = Color3.fromRGB(185, 205, 230)
@@ -584,7 +640,256 @@ local function rebuildShopList()
 	local blasterLv = player:GetAttribute("BlasterLevel") or 1
 	local leashLv = player:GetAttribute("LeashLevel") or 1
 	local eqVeh = player:GetAttribute("EquippedVehicle") or 0
+	local dropLv = player:GetAttribute("PlotDropperLevel") or 0
+	local sellLv = player:GetAttribute("PlotSellLevel") or 0
+	local droneLv = player:GetAttribute("PlotDroneLevel") or 0
+	local vaultCash = player:GetAttribute("PlotVaultCash") or 0
+	local plotRate = player:GetAttribute("PlotCashPerSec") or 0
+	local rebirths = player:GetAttribute("Rebirths") or 0
 
+	-- =================================================================
+	-- SPECIAL TAB 6: PERSONAL HQ REFINERY PLOT UPGRADES
+	-- =================================================================
+	if currentTab == "Plot" then
+		local sellMult = sellLv > 0 and GameConfig.PlotSellMults[sellLv] and GameConfig.PlotSellMults[sellLv].Mult or 1.0
+
+		-- Summary & Instant Collect Vault Card
+		local summaryCard = makeCustomCard(88, Color3.fromRGB(70, 235, 135))
+		local sTitle = Instance.new("TextLabel")
+		sTitle.Size = UDim2.new(0.68, 0, 0, 28)
+		sTitle.Position = UDim2.new(0, 14, 0, 10)
+		sTitle.BackgroundTransparency = 1
+		sTitle.Text = "🏭 YOUR HQ REFINERY PLOT"
+		sTitle.TextColor3 = Color3.fromRGB(125, 255, 165)
+		sTitle.Font = Enum.Font.FredokaOne
+		sTitle.TextSize = 20
+		sTitle.TextXAlignment = Enum.TextXAlignment.Left
+		sTitle.Parent = summaryCard
+
+		local sStats = Instance.new("TextLabel")
+		sStats.Size = UDim2.new(0.68, 0, 0, 40)
+		sStats.Position = UDim2.new(0, 14, 0, 40)
+		sStats.BackgroundTransparency = 1
+		sStats.Text = string.format(
+			"Passive Rate: $%s/sec   •   HQ Sell Mult: %.2fx\nVault Ready: $%s  (Or step on your green HQ Vault Pad!)",
+			formatNum(plotRate), sellMult, formatNum(vaultCash)
+		)
+		sStats.TextColor3 = Color3.fromRGB(215, 235, 245)
+		sStats.Font = Enum.Font.GothamBold
+		sStats.TextSize = 12
+		sStats.TextWrapped = true
+		sStats.TextXAlignment = Enum.TextXAlignment.Left
+		sStats.Parent = summaryCard
+
+		local collectBtn = Instance.new("TextButton")
+		collectBtn.Size = UDim2.new(0, 170, 0, 50)
+		collectBtn.Position = UDim2.new(1, -184, 0.5, -25)
+		collectBtn.BackgroundColor3 = vaultCash > 0 and Color3.fromRGB(36, 185, 95) or Color3.fromRGB(64, 74, 92)
+		collectBtn.Text = vaultCash > 0 and ("COLLECT $" .. formatNum(vaultCash)) or "VAULT EMPTY"
+		collectBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+		collectBtn.Font = Enum.Font.GothamBlack
+		collectBtn.TextSize = 14
+		collectBtn.Parent = summaryCard
+		corner(collectBtn, 10)
+		collectBtn.MouseButton1Click:Connect(function()
+			ShopAction:FireServer("CollectPlotVault")
+		end)
+
+		local function addPlotTrack(icon, trackName, curLv, maxLv, tableCfg, actionName, accentColor)
+			local nextCfg = tableCfg[curLv + 1]
+			local card = makeCustomCard(86, accentColor)
+
+			local badge = Instance.new("TextLabel")
+			badge.Size = UDim2.new(0, 74, 0, 26)
+			badge.Position = UDim2.new(0, 12, 0, 10)
+			badge.BackgroundColor3 = accentColor
+			badge.Text = "LV " .. tostring(curLv) .. "/" .. tostring(maxLv)
+			badge.TextColor3 = Color3.fromRGB(16, 20, 30)
+			badge.Font = Enum.Font.GothamBlack
+			badge.TextSize = 12
+			badge.Parent = card
+			corner(badge, 7)
+
+			local nameLbl = Instance.new("TextLabel")
+			nameLbl.Size = UDim2.new(0.58, 0, 0, 26)
+			nameLbl.Position = UDim2.new(0, 94, 0, 10)
+			nameLbl.BackgroundTransparency = 1
+			nameLbl.Text = icon .. " " .. trackName .. (nextCfg and (" → " .. nextCfg.Name) or " (MAXED!)")
+			nameLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+			nameLbl.Font = Enum.Font.GothamBlack
+			nameLbl.TextSize = 14
+			nameLbl.TextXAlignment = Enum.TextXAlignment.Left
+			nameLbl.Parent = card
+
+			local descLbl = Instance.new("TextLabel")
+			descLbl.Size = UDim2.new(0.68, 0, 0, 38)
+			descLbl.Position = UDim2.new(0, 12, 0, 42)
+			descLbl.BackgroundTransparency = 1
+			descLbl.Text = nextCfg and nextCfg.Desc or "Maximum level reached! Cosmic Rebirth multiplies this even further!"
+			descLbl.TextColor3 = Color3.fromRGB(195, 215, 238)
+			descLbl.Font = Enum.Font.Gotham
+			descLbl.TextSize = 12
+			descLbl.TextWrapped = true
+			descLbl.TextXAlignment = Enum.TextXAlignment.Left
+			descLbl.Parent = card
+
+			local buyBtn = Instance.new("TextButton")
+			buyBtn.Size = UDim2.new(0, 166, 0, 48)
+			buyBtn.Position = UDim2.new(1, -178, 0.5, -24)
+			buyBtn.Font = Enum.Font.GothamBlack
+			buyBtn.TextSize = 14
+			buyBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+			buyBtn.Parent = card
+			corner(buyBtn, 10)
+
+			if not nextCfg then
+				buyBtn.Text = "MAXED!"
+				buyBtn.BackgroundColor3 = Color3.fromRGB(54, 68, 92)
+			else
+				local canAfford = currentCash >= nextCfg.Cost
+				buyBtn.Text = "UPGRADE $" .. formatNum(nextCfg.Cost)
+				buyBtn.BackgroundColor3 = canAfford and Color3.fromRGB(34, 168, 95) or Color3.fromRGB(72, 80, 98)
+				buyBtn.MouseButton1Click:Connect(function()
+					ShopAction:FireServer(actionName, nextCfg.Id)
+				end)
+			end
+		end
+
+		addPlotTrack("⚡", "Auto-Dropper", dropLv, #GameConfig.PlotDroppers, GameConfig.PlotDroppers, "BuyPlotDropper", Color3.fromRGB(75, 215, 255))
+		addPlotTrack("💎", "HQ Sell Multiplier", sellLv, #GameConfig.PlotSellMults, GameConfig.PlotSellMults, "BuyPlotSell", Color3.fromRGB(255, 210, 65))
+		addPlotTrack("🛸", "Orbiting Drones", droneLv, #GameConfig.PlotDrones, GameConfig.PlotDrones, "BuyPlotDrone", Color3.fromRGB(215, 110, 255))
+
+		listScroll.CanvasSize = UDim2.new(0, 0, 0, 390)
+		return
+	end
+
+	-- =================================================================
+	-- SPECIAL TAB 7: COSMIC REBIRTH (SOFT RESET + PERMANENT PERKS!)
+	-- =================================================================
+	if currentTab == "Rebirth" then
+		local nextCost = GameConfig.GetRebirthCost(rebirths)
+		local curCashM = GameConfig.GetRebirthCashMult(rebirths)
+		local nxtCashM = GameConfig.GetRebirthCashMult(rebirths + 1)
+		local curPieceM = GameConfig.GetRebirthPieceMult(rebirths)
+		local nxtPieceM = GameConfig.GetRebirthPieceMult(rebirths + 1)
+
+		local rankCard = makeCustomCard(104, Color3.fromRGB(255, 205, 55))
+		local rTitle = Instance.new("TextLabel")
+		rTitle.Size = UDim2.new(1, -24, 0, 30)
+		rTitle.Position = UDim2.new(0, 14, 0, 8)
+		rTitle.BackgroundTransparency = 1
+		rTitle.Text = "✨ COSMIC REBIRTH RANK: R" .. tostring(rebirths)
+		rTitle.TextColor3 = Color3.fromRGB(255, 225, 85)
+		rTitle.Font = Enum.Font.FredokaOne
+		rTitle.TextSize = 22
+		rTitle.TextXAlignment = Enum.TextXAlignment.Left
+		rTitle.Parent = rankCard
+
+		local rStats = Instance.new("TextLabel")
+		rStats.Size = UDim2.new(1, -24, 0, 56)
+		rStats.Position = UDim2.new(0, 14, 0, 40)
+		rStats.BackgroundTransparency = 1
+		rStats.Text = string.format(
+			"Permanent Cash Multiplier:  %.2fx  →  %.2fx  (+75%% every Rebirth!)\nPermanent Meteor Pieces:    %.2fx  →  %.2fx  (+35%% every Rebirth!)",
+			curCashM, nxtCashM, curPieceM, nxtPieceM
+		)
+		rStats.TextColor3 = Color3.fromRGB(230, 242, 255)
+		rStats.Font = Enum.Font.GothamBold
+		rStats.TextSize = 13
+		rStats.TextWrapped = true
+		rStats.TextXAlignment = Enum.TextXAlignment.Left
+		rStats.Parent = rankCard
+
+		local perksCard = makeCustomCard(104, Color3.fromRGB(160, 120, 255))
+		local pTitle = Instance.new("TextLabel")
+		pTitle.Size = UDim2.new(1, -24, 0, 24)
+		pTitle.Position = UDim2.new(0, 14, 0, 8)
+		pTitle.BackgroundTransparency = 1
+		pTitle.Text = "🏆 PERMANENT MILESTONE PERKS (NEVER RESET!)"
+		pTitle.TextColor3 = Color3.fromRGB(205, 175, 255)
+		pTitle.Font = Enum.Font.GothamBlack
+		pTitle.TextSize = 13
+		pTitle.TextXAlignment = Enum.TextXAlignment.Left
+		pTitle.Parent = perksCard
+
+		local pList = Instance.new("TextLabel")
+		pList.Size = UDim2.new(1, -24, 0, 66)
+		pList.Position = UDim2.new(0, 14, 0, 32)
+		pList.BackgroundTransparency = 1
+		pList.Text = string.format(
+			"%s Rebirth 1:  +15%% Permanent Walk & Vehicle Speed!\n%s Rebirth 2:  Keep Upgraded Dog Leashes Forever!\n%s Rebirth 3:  +25%% Permanent HQ Sell Bonus on every load!",
+			rebirths >= 1 and "✅" or "🔒",
+			rebirths >= 2 and "✅" or "🔒",
+			rebirths >= 3 and "✅" or "🔒"
+		)
+		pList.TextColor3 = Color3.fromRGB(220, 232, 250)
+		pList.Font = Enum.Font.GothamBold
+		pList.TextSize = 12
+		pList.TextXAlignment = Enum.TextXAlignment.Left
+		pList.Parent = perksCard
+
+		local actionCard = makeCustomCard(112, Color3.fromRGB(255, 145, 55))
+		local aInfo = Instance.new("TextLabel")
+		aInfo.Size = UDim2.new(0.62, 0, 0, 92)
+		aInfo.Position = UDim2.new(0, 14, 0, 10)
+		aInfo.BackgroundTransparency = 1
+		aInfo.Text = "Resets Cash, Pieces, Drills, Packs, Blasters, Vehicles & HQ Plot — so you can climb back way faster with permanent multipliers & [R" .. tostring(rebirths + 1) .. "] badge!\n\nNext Rebirth Cost: $" .. formatNum(nextCost)
+		aInfo.TextColor3 = Color3.fromRGB(235, 220, 200)
+		aInfo.Font = Enum.Font.GothamBold
+		aInfo.TextSize = 12
+		aInfo.TextWrapped = true
+		aInfo.TextXAlignment = Enum.TextXAlignment.Left
+		aInfo.Parent = actionCard
+
+		local canRebirth = currentCash >= nextCost
+		local confirming = os.clock() < rebirthConfirmUntil
+		local rbBtn = Instance.new("TextButton")
+		rbBtn.Size = UDim2.new(0, 215, 0, 58)
+		rbBtn.Position = UDim2.new(1, -229, 0.5, -29)
+		rbBtn.Font = Enum.Font.GothamBlack
+		rbBtn.TextSize = 14
+		rbBtn.TextWrapped = true
+		rbBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+		rbBtn.Parent = actionCard
+		corner(rbBtn, 12)
+
+		if not canRebirth then
+			rbBtn.Text = "NEED $" .. formatNum(nextCost - currentCash) .. " MORE"
+			rbBtn.BackgroundColor3 = Color3.fromRGB(68, 74, 92)
+		elseif confirming then
+			rbBtn.Text = "CLICK AGAIN TO\nCONFIRM REBIRTH!"
+			rbBtn.BackgroundColor3 = Color3.fromRGB(235, 85, 45)
+		else
+			rbBtn.Text = "✨ REBIRTH\n($" .. formatNum(nextCost) .. ")"
+			rbBtn.BackgroundColor3 = Color3.fromRGB(36, 180, 95)
+		end
+
+		rbBtn.MouseButton1Click:Connect(function()
+			if currentCash < nextCost then
+				showToast("Need $" .. formatNum(nextCost - currentCash) .. " more Cash to Rebirth!")
+				return
+			end
+			if os.clock() < rebirthConfirmUntil then
+				rebirthConfirmUntil = 0
+				ShopAction:FireServer("PerformRebirth")
+			else
+				rebirthConfirmUntil = os.clock() + 5.0
+				rebuildShopList()
+				task.delay(5.1, function()
+					if shopModal.Visible and currentTab == "Rebirth" and os.clock() >= rebirthConfirmUntil then
+						rebuildShopList()
+					end
+				end)
+			end
+		end)
+
+		listScroll.CanvasSize = UDim2.new(0, 0, 0, 355)
+		return
+	end
+
+	-- =================================================================
+	-- STANDARD ITEM TABS: Vehicles | Backpacks | Drills | Blasters | Leashes
+	-- =================================================================
 	local items = GameConfig[currentTab]
 	if not items then return end
 
@@ -623,21 +928,21 @@ local function rebuildShopList()
 		local statsText = item.Desc
 		if currentTab == "Vehicles" then
 			statsText = string.format(
-				"+%s Cargo • Speed %d • Plow %d DMG • %d Seat(s)",
-				formatNum(item.StorageCapacity or 0), item.MaxSpeed, item.MineDamage, item.Seats
+				"+%s Cargo • %.1fx Scoop • Speed %d • Plow %d DMG • %d Seat(s)",
+				formatNum(item.StorageCapacity or 0), item.YieldMult or 1.0, item.MaxSpeed, item.MineDamage, item.Seats
 			)
 		elseif currentTab == "Backpacks" then
 			statsText = string.format("Holds %s Meteor Pieces — %s", formatNum(item.Capacity), item.Desc)
 		elseif currentTab == "Drills" then
-			statsText = string.format("%d Mining Power • Range %d — %s", item.Damage, item.Range, item.Desc)
+			statsText = string.format("%d Power • %.1fx Piece Yield • Range %d — %s", item.Damage, item.YieldMult or 1.0, item.Range, item.Desc)
 		elseif currentTab == "Blasters" then
-			statsText = string.format("%d Power x%d Orbs — %s", item.Damage, item.Projectiles or 1, item.Desc)
+			statsText = string.format("%d Power x%d Orbs (Monsters & Bosses Only) — %s", item.Damage, item.Projectiles or 1, item.Desc)
 		elseif currentTab == "Leashes" then
-			statsText = string.format("Walk up to %d Dogs • %.1fx Pay — %s", item.MaxDogs, item.PayMultiplier, item.Desc)
+			statsText = string.format("Walk up to %d Dogs • %.2fx Pay (+20%% HQ Sell Buff) — %s", item.MaxDogs, item.PayMultiplier, item.Desc)
 		end
 
 		local descLbl = Instance.new("TextLabel")
-		descLbl.Size = UDim2.new(0.66, 0, 0, 38)
+		descLbl.Size = UDim2.new(0.68, 0, 0, 38)
 		descLbl.Position = UDim2.new(0, 12, 0, 40)
 		descLbl.BackgroundTransparency = 1
 		descLbl.Text = statsText
@@ -726,41 +1031,45 @@ local function rebuildShopList()
 end
 
 for _, tabInfo in ipairs({
-	{ Key = "Vehicles",  Label = "🚗 Vehicles" },
-	{ Key = "Backpacks", Label = "🎒 Backpacks" },
+	{ Key = "Vehicles",  Label = "🚗 Rides" },
+	{ Key = "Backpacks", Label = "🎒 Packs" },
 	{ Key = "Drills",    Label = "⛏ Drills" },
 	{ Key = "Blasters",  Label = "🫧 Blasters" },
 	{ Key = "Leashes",   Label = "🐕 Leashes" },
+	{ Key = "Plot",      Label = "🏭 Plot" },
+	{ Key = "Rebirth",   Label = "✨ Rebirth" },
 }) do
 	local tb = Instance.new("TextButton")
-	tb.Size = UDim2.new(0.192, 0, 1, 0)
+	tb.Size = UDim2.new(0.136, 0, 1, 0)
 	tb.Text = tabInfo.Label
 	tb.TextColor3 = Color3.fromRGB(255, 255, 255)
 	tb.Font = Enum.Font.GothamBlack
-	tb.TextSize = 12
+	tb.TextSize = 11
 	tb.Parent = tabRow
-	corner(tb, 10)
+	corner(tb, 9)
 	tabButtons[tabInfo.Key] = tb
 	tb.MouseButton1Click:Connect(function()
 		currentTab = tabInfo.Key
+		rebirthConfirmUntil = 0
 		listScroll.CanvasPosition = Vector2.new(0, 0)
 		rebuildShopList()
 	end)
 end
 
 -- Left Dock Visual Icon Buttons!
-makeVisualButton("shop", "SHOP & GARAGE", "Rides • Packs • Tools", Color3.fromRGB(65, 185, 255), function()
+makeVisualButton("shop", "SHOP & GARAGE", "Rides • Plot • Rebirth", Color3.fromRGB(65, 185, 255), function()
 	shopModal.Visible = not shopModal.Visible
+	rebirthConfirmUntil = 0
 	if shopModal.Visible then
 		rebuildShopList()
 	end
 end)
 
-makeVisualButton("vehicle", "SPAWN VEHICLE", "Extra Cargo + Plow!", Color3.fromRGB(70, 235, 145), function()
+makeVisualButton("vehicle", "SPAWN VEHICLE", "+25% Drive-In Sell!", Color3.fromRGB(70, 235, 145), function()
 	SpawnVehicle:FireServer()
 end)
 
-makeVisualButton("hq", "GO TO HQ", "Sell Meteor Pieces ($)", Color3.fromRGB(185, 125, 255), function()
+makeVisualButton("hq", "GO TO HQ", "Sell & Refinery Plot", Color3.fromRGB(185, 125, 255), function()
 	ShopAction:FireServer("TeleportHQ")
 end)
 
@@ -779,20 +1088,20 @@ local function updateCargoHUD()
 	local ratio = math.clamp(pieces / math.max(1, maxCap), 0, 1)
 	cargoBarFill.Size = UDim2.new(ratio, 0, 1, 0)
 	cargoText.Text = (inVeh and "🚚 " or "🎒 ") .. formatNum(pieces) .. " / " .. formatNum(maxCap) .. " Pieces"
-	cargoValText.Text = "Worth $" .. formatNum(val)
+	cargoValText.Text = "Base $" .. formatNum(val)
 
 	if pieces >= maxCap then
 		cargoBarFill.BackgroundColor3 = Color3.fromRGB(255, 85, 65)
 		cargoStroke.Color = Color3.fromRGB(255, 95, 65)
-		cargoHint.Text = "FULL! GO TO HQ SELL PAD!"
+		cargoHint.Text = inVeh and "FULL! DRIVE TO HQ (+25% BONUS!)" or "FULL! GO TO HQ SELL PAD!"
 	elseif pieces > 0 then
 		cargoBarFill.BackgroundColor3 = Color3.fromRGB(70, 215, 255)
 		cargoStroke.Color = Color3.fromRGB(85, 205, 255)
-		cargoHint.Text = "Return to HQ green pad to sell!"
+		cargoHint.Text = inVeh and "Drive onto HQ pad (+25% bonus!)" or "Return to HQ green pad to sell!"
 	else
 		cargoBarFill.BackgroundColor3 = Color3.fromRGB(70, 215, 255)
 		cargoStroke.Color = Color3.fromRGB(85, 205, 255)
-		cargoHint.Text = "Mine meteors to fill storage!"
+		cargoHint.Text = "Drill or plow meteors to fill!"
 	end
 end
 
@@ -801,18 +1110,58 @@ for _, attr in ipairs({ "MeteorPieces", "MaxStorage", "CargoValue", "InVehicleId
 end
 updateCargoHUD()
 
--- Sync Dog Badge & Return Dogs Button
+-- Sync Dog Badge, Happy Pup Buff & Return Dogs Button
 local function updateDogHUD()
 	local walking = player:GetAttribute("WalkingDogs") or 0
 	local leashLv = player:GetAttribute("LeashLevel") or 1
+	local pupBuff = player:GetAttribute("HappyPupActive") == true
 	local lCfg = GameConfig.Leashes[leashLv] or GameConfig.Leashes[1]
-	dogBadge.Text = "🐕 " .. tostring(walking) .. "/" .. tostring(lCfg.MaxDogs) .. " Dogs Walking"
+	if pupBuff then
+		dogBadge.Text = "🐕 " .. tostring(walking) .. "/" .. tostring(lCfg.MaxDogs) .. "  •  +20% HQ SELL!"
+		dogBadge.TextColor3 = Color3.fromRGB(130, 255, 165)
+		dogStroke.Color = Color3.fromRGB(85, 240, 130)
+	else
+		dogBadge.Text = "🐕 " .. tostring(walking) .. "/" .. tostring(lCfg.MaxDogs) .. " Dogs Walking"
+		dogBadge.TextColor3 = Color3.fromRGB(255, 232, 145)
+		dogStroke.Color = Color3.fromRGB(245, 190, 75)
+	end
 	returnDogsBtn.Visible = walking > 0
 end
 
 player:GetAttributeChangedSignal("WalkingDogs"):Connect(updateDogHUD)
 player:GetAttributeChangedSignal("LeashLevel"):Connect(updateDogHUD)
+player:GetAttributeChangedSignal("HappyPupActive"):Connect(updateDogHUD)
 updateDogHUD()
+
+-- Sync HQ Refinery Vault & Rebirth Rank Pill!
+local function updateVaultAndRebirthHUD()
+	local rebirths = player:GetAttribute("Rebirths") or 0
+	if rebirths > 0 then
+		rebirthPill.Visible = true
+		rebirthPill.Text = "R" .. tostring(rebirths)
+		cashLabel.Position = UDim2.new(0, 92, 0, 0)
+		cashLabel.Size = UDim2.new(1, -100, 1, 0)
+	else
+		rebirthPill.Visible = false
+		cashLabel.Position = UDim2.new(0, 52, 0, 0)
+		cashLabel.Size = UDim2.new(1, -60, 1, 0)
+	end
+
+	local dropLv = player:GetAttribute("PlotDropperLevel") or 0
+	local vaultCash = player:GetAttribute("PlotVaultCash") or 0
+	local rate = player:GetAttribute("PlotCashPerSec") or 0
+	if dropLv > 0 or vaultCash > 0 then
+		vaultCard.Visible = true
+		vaultBadge.Text = "🏭 Vault: $" .. formatNum(vaultCash) .. " ($" .. formatNum(rate) .. "/s)"
+	else
+		vaultCard.Visible = false
+	end
+end
+
+for _, attr in ipairs({ "Rebirths", "PlotDropperLevel", "PlotVaultCash", "PlotCashPerSec" }) do
+	player:GetAttributeChangedSignal(attr):Connect(updateVaultAndRebirthHUD)
+end
+updateVaultAndRebirthHUD()
 
 -- Live Cash ($) & Shop Sync
 local function watchCash()
@@ -832,13 +1181,22 @@ local function watchCash()
 end
 task.spawn(watchCash)
 
-for _, attr in ipairs({ "BackpackLevel", "DrillLevel", "BlasterLevel", "LeashLevel", "EquippedVehicle", "OwnedVehicles" }) do
+for _, attr in ipairs({
+	"BackpackLevel", "DrillLevel", "BlasterLevel", "LeashLevel",
+	"EquippedVehicle", "OwnedVehicles", "PlotDropperLevel", "PlotSellLevel", "PlotDroneLevel", "Rebirths"
+}) do
 	player:GetAttributeChangedSignal(attr):Connect(function()
 		if shopModal.Visible then
 			rebuildShopList()
 		end
 	end)
 end
+
+player:GetAttributeChangedSignal("PlotVaultCash"):Connect(function()
+	if shopModal.Visible and currentTab == "Plot" then
+		rebuildShopList()
+	end
+end)
 
 ShopAction.OnClientEvent:Connect(function(kind, msg)
 	if kind == "Toast" and type(msg) == "string" then
@@ -928,8 +1286,9 @@ WorldEvent.OnClientEvent:Connect(function(kind, data)
 	end
 end)
 
--- Zone Tracker
+-- Zone Tracker + Personal HQ Plot Upgrade Pad proximity trigger!
 task.spawn(function()
+	local lastPlotPadOpen = 0
 	while true do
 		task.wait(0.35)
 		local char = player.Character
@@ -938,6 +1297,26 @@ task.spawn(function()
 			local z = GameConfig.GetZoneAt(hrp.Position)
 			zoneLabel.Text = "📍 " .. z.Name
 			zoneLabel.TextColor3 = z.Color
+
+			-- Check if stepping onto your own blue PlotUpgradePad
+			if os.clock() - lastPlotPadOpen > 3.0 then
+				local activePlots = workspace:FindFirstChild("ActiveRefineryPlots")
+				if activePlots then
+					for _, pModel in ipairs(activePlots:GetChildren()) do
+						local upgPad = pModel:FindFirstChild("PlotUpgradePad")
+						if upgPad and upgPad:IsA("BasePart") and upgPad:GetAttribute("OwnerUserId") == player.UserId then
+							local d = Vector3.new(hrp.Position.X - upgPad.Position.X, 0, hrp.Position.Z - upgPad.Position.Z).Magnitude
+							if d <= 6.5 then
+								lastPlotPadOpen = os.clock()
+								currentTab = "Plot"
+								shopModal.Visible = true
+								rebuildShopList()
+								break
+							end
+						end
+					end
+				end
+			end
 		end
 	end
 end)

@@ -51,17 +51,20 @@ local function addPart(parent, chassis, props)
 end
 
 local function buildVehicleModel(player, vCfg)
+	local prof = PlayerState.Get(player)
+	local speedMult = GameConfig.GetRebirthSpeedBonus(prof and prof.Rebirths or 0)
 	local s = vCfg.Scale
 	local cls = vCfg.Class or "Truck"
 	local model = Instance.new("Model")
 	model.Name = player.Name .. "_" .. vCfg.Name
 	model:SetAttribute("OwnerUserId", player.UserId)
 	model:SetAttribute("VehicleId", vCfg.Id)
-	model:SetAttribute("MaxSpeed", vCfg.MaxSpeed)
-	model:SetAttribute("BoostSpeed", vCfg.BoostSpeed)
+	model:SetAttribute("MaxSpeed", math.floor(vCfg.MaxSpeed * speedMult))
+	model:SetAttribute("BoostSpeed", math.floor(vCfg.BoostSpeed * speedMult))
 	model:SetAttribute("TurnSpeed", vCfg.TurnSpeed)
 	model:SetAttribute("MineDamage", vCfg.MineDamage)
 	model:SetAttribute("MineRadius", vCfg.MineRadius)
+	model:SetAttribute("YieldMult", vCfg.YieldMult or 1.5)
 
 	-- Spawn cleanly near player
 	local spawnCF = CFrame.new(0, 6, 45)
@@ -483,11 +486,12 @@ RunService.Heartbeat:Connect(function(dt)
 				local plow = vModel:FindFirstChild("MiningPlow") or chassis
 				local mineRadius = vModel:GetAttribute("MineRadius") or 12
 				local mineDamage = vModel:GetAttribute("MineDamage") or 40
+				local yieldMult = vModel:GetAttribute("YieldMult") or 1.5
 
 				for _, m in ipairs(meteorsFolder:GetChildren()) do
 					local core = m.PrimaryPart
 					if core and (core.Position - plow.Position).Magnitude <= (mineRadius + core.Size.X * 0.5) then
-						CombatBridge.DamageMeteor(m, driverPlr, mineDamage, core.Position)
+						CombatBridge.DamageMeteor(m, driverPlr, mineDamage, core.Position, yieldMult)
 					end
 				end
 			end

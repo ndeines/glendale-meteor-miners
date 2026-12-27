@@ -333,14 +333,15 @@ RunService.Heartbeat:Connect(function(dt)
 				end
 				wd.LastPos = hrp.Position
 
-				if wd.DistAccum >= 26 then
+				if wd.DistAccum >= 42 then
 					wd.DistAccum = 0
 					local profile = PlayerState.Get(player)
 					local lCfg = profile and GameConfig.Leashes[profile.LeashLevel] or GameConfig.Leashes[1]
 					local z = GameConfig.GetZoneAt(hrp.Position)
-					local parkMult = (z.Id == "Nibley" or z.Id == "Keppel") and 2.0 or 1.0
-					local payout = math.max(12, math.floor(14 * #wd.Dogs * lCfg.PayMultiplier * parkMult))
-					local reason = parkMult > 1 and ("Park Dog Walk x2 (" .. tostring(#wd.Dogs) .. " dogs)!") or ""
+					local parkMult = (z.Id == "Nibley" or z.Id == "Keppel") and 1.5 or 1.0
+					local payout = math.max(6, math.floor(6 * #wd.Dogs * lCfg.PayMultiplier * parkMult))
+					PlayerState.GrantHappyPupBuff(player)
+					local reason = parkMult > 1 and ("Park Walk (" .. tostring(#wd.Dogs) .. " dogs) + 20% Sell Buff!") or ""
 					PlayerState.AddCredits(player, payout, hrp.Position + Vector3.new(0, 3, 0), reason)
 				end
 			end
