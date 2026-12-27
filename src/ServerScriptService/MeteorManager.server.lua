@@ -109,7 +109,7 @@ local function spawnMeteor(instant)
 	model:SetAttribute("Tier", tier)
 	model:SetAttribute("Health", cfg.MaxHealth)
 	model:SetAttribute("MaxHealth", cfg.MaxHealth)
-	model:SetAttribute("Reward", cfg.Reward)
+	model:SetAttribute("PieceValue", cfg.PieceValue)
 	model:SetAttribute("IsMeteor", true)
 
 	local landY = y + cfg.Size * 0.42
@@ -262,18 +262,27 @@ local function damageMeteor(meteorModel, player, damage, hitPos)
 	local core = meteorModel.PrimaryPart
 	if not core then return end
 
+	local tier = meteorModel:GetAttribute("Tier") or 1
+	local cfg = GameConfig.MeteorTiers[tier] or GameConfig.MeteorTiers[1]
+	local mult = CombatBridge.MeteorCreditMult or 1.0
+	local pieceValue = math.floor((cfg.PieceValue or 8) * mult)
+
+	-- If player's backpack + vehicle storage is already full, nudge them to HQ Sell Pad!
+	if player then
+		local p = PlayerState.Get(player)
+		if p and p.MeteorPieces >= PlayerState.GetMaxStorage(player) then
+			PlayerState.AddMeteorPieces(player, 1, pieceValue, hitPos or core.Position, "")
+			return
+		end
+	end
+
 	local hp = (meteorModel:GetAttribute("Health") or 0) - damage
 	meteorModel:SetAttribute("Health", hp)
 	updateHealthBar(meteorModel)
 
-	local tier = meteorModel:GetAttribute("Tier") or 1
-	local cfg = GameConfig.MeteorTiers[tier] or GameConfig.MeteorTiers[1]
-
-	-- Give a small chip reward on every hit so grinding feels immediately rewarding!
-	local mult = CombatBridge.MeteorCreditMult or 1.0
-	local chipReward = math.max(2, math.floor(cfg.Reward * 0.08 * mult))
+	-- Collect meteor pieces on every hit!
 	if player then
-		PlayerState.AddCredits(player, chipReward, hitPos or core.Position, "")
+		PlayerState.AddMeteorPieces(player, cfg.HitPieces or 1, pieceValue, hitPos or core.Position, "")
 	end
 
 	VisualFX:FireAllClients("MineSparks", {
@@ -293,10 +302,9 @@ local function damageMeteor(meteorModel, player, damage, hitPos)
 	if hp <= 0 then
 		meteorModel:SetAttribute("Broken", true)
 		local pos = core.Position
-		local finalReward = math.floor(cfg.Reward * mult)
-		local label = mult > 1 and (cfg.Name .. " (2x SHOWER!)") or (cfg.Name .. " Cracked!")
+		local label = mult > 1 and (cfg.Name .. " Shattered (2x Value!)") or (cfg.Name .. " Shattered!")
 		if player then
-			PlayerState.AddCredits(player, finalReward, pos, label)
+			PlayerState.AddMeteorPieces(player, cfg.BreakPieces or 5, pieceValue, pos, label)
 			PlayerState.RecordMeteor(player)
 		end
 

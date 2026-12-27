@@ -101,7 +101,7 @@ local function runMeteorShower()
 	currentEventInfo = {
 		Type = "MeteorShower",
 		Title = "☄ METEOR SHOWER OVER GLENDALE!",
-		Subtitle = "Fresh meteors raining down • 2x MINING CREDITS!",
+		Subtitle = "Fresh meteors raining down • 2x METEOR VALUE ($)",
 		Duration = duration,
 		Remaining = duration,
 	}
@@ -128,7 +128,7 @@ local function runAlienInvasion()
 	currentEventInfo = {
 		Type = "AlienInvasion",
 		Title = "🛸 ALIEN UFO INVASION!",
-		Subtitle = "Mothership deploying Crater Monsters • 2x BATTLE CREDITS!",
+		Subtitle = "Mothership deploying Crater Monsters • 2x CASH ($)",
 		Duration = duration,
 		Remaining = duration,
 	}

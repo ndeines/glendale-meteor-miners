@@ -1,6 +1,7 @@
 -- ClientHUDAndShop.client.lua (StarterPlayer/StarterPlayerScripts/ClientHUDAndShop)
--- Right-aligned Credits/Location/Dogs HUD, Top-Center Boss & World Event Banners,
--- Visual Icon Left Action Buttons, 4-Tab 20-Tier Shop, and 60fps VisualFX + Event Sky FX!
+-- Right-side HUD (US Cash Bill $ Counter, Meteor Piece Storage Bar, Location & Dog Pack),
+-- Top-Center Boss & World Event Banners, Visual Icon Left Buttons, 5-Tab Shop (Vehicles,
+-- Backpacks, Drills, Blasters, Leashes), and 60fps VisualFX + Event Sky FX!
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -57,50 +58,64 @@ local function formatNum(n)
 	return s
 end
 
--- Crisp custom-drawn Roblox UI icons (no external image assets that can fail to load!)
+-- Crisp custom-drawn American Cash Dollar Bill Icon ($)!
+local function drawAmericanCashIcon(container)
+	-- Green US Dollar Bill rectangle with light sage inner border & bold $ medallion
+	local bill = makeBox(container, UDim2.new(0, 36, 0, 22), UDim2.new(0.5, -18, 0.5, -11), Color3.fromRGB(48, 165, 76), 4)
+	stroke(bill, Color3.fromRGB(210, 245, 200), 1.8)
+	-- Inner light green oval/medallion
+	local oval = makeBox(bill, UDim2.new(0, 14, 0, 14), UDim2.new(0.5, -7, 0.5, -7), Color3.fromRGB(215, 246, 205), 7)
+	-- Crisp dark green "$" sign
+	local dollar = Instance.new("TextLabel")
+	dollar.Size = UDim2.new(1, 0, 1, 0)
+	dollar.BackgroundTransparency = 1
+	dollar.Text = "$"
+	dollar.TextColor3 = Color3.fromRGB(22, 92, 42)
+	dollar.Font = Enum.Font.GothamBlack
+	dollar.TextSize = 13
+	dollar.Parent = oval
+end
+
+-- Crisp custom-drawn Roblox UI icons for Left Action Buttons!
 local function drawButtonIcon(container, iconKind)
 	local dark = Color3.fromRGB(16, 22, 36)
 	local white = Color3.fromRGB(255, 255, 255)
-	local gold = Color3.fromRGB(255, 224, 70)
+	local green = Color3.fromRGB(52, 185, 86)
 
 	if iconKind == "shop" then
-		-- Shopping bag + awning + gold star coin
 		makeBox(container, UDim2.new(0, 26, 0, 19), UDim2.new(0.5, -13, 0, 17), white, 4)
-		-- Bag handle arch
 		local handle = makeBox(container, UDim2.new(0, 14, 0, 11), UDim2.new(0.5, -7, 0, 8), dark, 6)
 		handle.BackgroundTransparency = 1
 		stroke(handle, white, 2.5)
-		-- Gold coin dot in center
-		makeBox(container, UDim2.new(0, 10, 0, 10), UDim2.new(0.5, -5, 0, 22), gold, 5)
+		local tag = Instance.new("TextLabel")
+		tag.Size = UDim2.new(0, 16, 0, 16)
+		tag.Position = UDim2.new(0.5, -8, 0, 18)
+		tag.BackgroundTransparency = 1
+		tag.Text = "$"
+		tag.TextColor3 = green
+		tag.Font = Enum.Font.GothamBlack
+		tag.TextSize = 15
+		tag.Parent = container
 
 	elseif iconKind == "vehicle" then
-		-- Mini Monster-Truck silhouette (cab + chunky body + 2 wheels!)
 		makeBox(container, UDim2.new(0, 16, 0, 9), UDim2.new(0.5, -10, 0, 10), white, 3)
 		makeBox(container, UDim2.new(0, 28, 0, 10), UDim2.new(0.5, -14, 0, 17), white, 3)
-		-- Windshield cutout
 		makeBox(container, UDim2.new(0, 8, 0, 5), UDim2.new(0.5, -3, 0, 12), Color3.fromRGB(30, 120, 180), 2)
-		-- 2 chunky wheels with bright hubs
 		for _, wx in ipairs({ -12, 3 }) do
 			local w = makeBox(container, UDim2.new(0, 10, 0, 10), UDim2.new(0.5, wx, 0, 24), dark, 5)
 			makeBox(w, UDim2.new(0, 4, 0, 4), UDim2.new(0.5, -2, 0.5, -2), white, 2)
 		end
 
 	elseif iconKind == "hq" then
-		-- House / HQ silhouette (stepped roof + walls + glowing door)
 		makeBox(container, UDim2.new(0, 12, 0, 4), UDim2.new(0.5, -6, 0, 9), white, 2)
 		makeBox(container, UDim2.new(0, 22, 0, 4), UDim2.new(0.5, -11, 0, 12), white, 2)
 		makeBox(container, UDim2.new(0, 30, 0, 4), UDim2.new(0.5, -15, 0, 15), white, 2)
 		makeBox(container, UDim2.new(0, 22, 0, 16), UDim2.new(0.5, -11, 0, 18), white, 2)
-		-- Glowing door
 		makeBox(container, UDim2.new(0, 8, 0, 10), UDim2.new(0.5, -4, 0, 24), dark, 2)
 
 	elseif iconKind == "dogs" then
-		-- Cute Paw-Print (center pad + 4 toe beans!)
 		makeBox(container, UDim2.new(0, 14, 0, 11), UDim2.new(0.5, -7, 0, 21), dark, 5)
-		local toes = {
-			{ -12, 14 }, { -5, 10 }, { 2, 10 }, { 8, 14 }
-		}
-		for _, t in ipairs(toes) do
+		for _, t in ipairs({ { -12, 14 }, { -5, 10 }, { 2, 10 }, { 8, 14 } }) do
 			makeBox(container, UDim2.new(0, 6, 0, 7), UDim2.new(0.5, t[1], 0, t[2]), dark, 3)
 		end
 	end
@@ -200,7 +215,7 @@ local eventSub = Instance.new("TextLabel")
 eventSub.Size = UDim2.new(1, -16, 0, 16)
 eventSub.Position = UDim2.new(0, 8, 0, 29)
 eventSub.BackgroundTransparency = 1
-eventSub.Text = "2x MINING CREDITS!"
+eventSub.Text = "2x METEOR VALUE ($)"
 eventSub.TextColor3 = Color3.fromRGB(215, 238, 255)
 eventSub.Font = Enum.Font.GothamBold
 eventSub.TextSize = 12
@@ -220,20 +235,18 @@ eventBarFill.Parent = eventBarBg
 corner(eventBarFill, 6)
 
 -- =====================================================================
--- RIGHT-SIDE HUD STACK: CREDITS + LOCATION + COMPASS + DOG PACK!
--- Positioned cleanly on the right side (below PlayerList on desktop!)
+-- RIGHT-SIDE HUD STACK: CASH ($) + CARGO STORAGE + LOCATION + DOGS!
 -- =====================================================================
 local rightPanel = Instance.new("Frame")
 rightPanel.Name = "RightStatusPanel"
 rightPanel.AnchorPoint = Vector2.new(1, 0)
-rightPanel.Size = UDim2.new(0, 236, 0, 178)
+rightPanel.Size = UDim2.new(0, 246, 0, 245)
 rightPanel.Position = UDim2.new(1, -14, 0, 148)
 rightPanel.BackgroundTransparency = 1
 rightPanel.Parent = gui
 
 local function updateRightPanelPosition()
 	local vp = camera and camera.ViewportSize or Vector2.new(1280, 720)
-	-- On narrow screens Roblox collapses the PlayerList, so dock higher at top-right!
 	if vp.X < 850 then
 		rightPanel.Position = UDim2.new(1, -12, 0, 12)
 	else
@@ -250,41 +263,102 @@ rightLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
 rightLayout.Padding = UDim.new(0, 8)
 rightLayout.Parent = rightPanel
 
--- Right Card 1: Credits Counter
-local creditsCard = Instance.new("Frame")
-creditsCard.Size = UDim2.new(1, 0, 0, 46)
-creditsCard.BackgroundColor3 = Color3.fromRGB(14, 20, 34)
-creditsCard.BackgroundTransparency = 0.04
-creditsCard.Parent = rightPanel
-corner(creditsCard, 12)
-stroke(creditsCard, Color3.fromRGB(255, 210, 65), 2)
+-- Right Card 1: US Cash ($) Counter with American Dollar Bill Icon!
+local cashCard = Instance.new("Frame")
+cashCard.Size = UDim2.new(1, 0, 0, 48)
+cashCard.BackgroundColor3 = Color3.fromRGB(14, 22, 32)
+cashCard.BackgroundTransparency = 0.04
+cashCard.Parent = rightPanel
+corner(cashCard, 12)
+stroke(cashCard, Color3.fromRGB(72, 220, 110), 2.2)
 
-local creditsLabel = Instance.new("TextLabel")
-creditsLabel.Name = "CreditsLabel"
-creditsLabel.Size = UDim2.new(1, -20, 1, 0)
-creditsLabel.Position = UDim2.new(0, 10, 0, 0)
-creditsLabel.BackgroundTransparency = 1
-creditsLabel.Text = "⭐ 0 Credits"
-creditsLabel.TextColor3 = Color3.fromRGB(255, 224, 72)
-creditsLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
-creditsLabel.TextStrokeTransparency = 0.2
-creditsLabel.Font = Enum.Font.FredokaOne
-creditsLabel.TextSize = 22
-creditsLabel.TextXAlignment = Enum.TextXAlignment.Right
-creditsLabel.Parent = creditsCard
+local cashIconHolder = Instance.new("Frame")
+cashIconHolder.Size = UDim2.new(0, 42, 0, 32)
+cashIconHolder.Position = UDim2.new(0, 8, 0.5, -16)
+cashIconHolder.BackgroundTransparency = 1
+cashIconHolder.Parent = cashCard
+drawAmericanCashIcon(cashIconHolder)
 
--- Right Card 2: Glendale Zone + Compact Compass
+local cashLabel = Instance.new("TextLabel")
+cashLabel.Name = "CashLabel"
+cashLabel.Size = UDim2.new(1, -60, 1, 0)
+cashLabel.Position = UDim2.new(0, 52, 0, 0)
+cashLabel.BackgroundTransparency = 1
+cashLabel.Text = "$0"
+cashLabel.TextColor3 = Color3.fromRGB(115, 250, 140)
+cashLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+cashLabel.TextStrokeTransparency = 0.2
+cashLabel.Font = Enum.Font.FredokaOne
+cashLabel.TextSize = 24
+cashLabel.TextXAlignment = Enum.TextXAlignment.Right
+cashLabel.Parent = cashCard
+
+-- Right Card 2: Meteor Piece Storage / Cargo Bar!
+local cargoCard = Instance.new("Frame")
+cargoCard.Size = UDim2.new(1, 0, 0, 58)
+cargoCard.BackgroundColor3 = Color3.fromRGB(14, 20, 34)
+cargoCard.BackgroundTransparency = 0.04
+cargoCard.Parent = rightPanel
+corner(cargoCard, 12)
+local cargoStroke = stroke(cargoCard, Color3.fromRGB(85, 205, 255), 2)
+
+local cargoText = Instance.new("TextLabel")
+cargoText.Size = UDim2.new(1, -18, 0, 22)
+cargoText.Position = UDim2.new(0, 9, 0, 5)
+cargoText.BackgroundTransparency = 1
+cargoText.Text = "🎒 0 / 10 Pieces"
+cargoText.TextColor3 = Color3.fromRGB(255, 255, 255)
+cargoText.Font = Enum.Font.GothamBlack
+cargoText.TextSize = 14
+cargoText.TextXAlignment = Enum.TextXAlignment.Left
+cargoText.Parent = cargoCard
+
+local cargoValText = Instance.new("TextLabel")
+cargoValText.Size = UDim2.new(1, -18, 0, 22)
+cargoValText.Position = UDim2.new(0, 9, 0, 5)
+cargoValText.BackgroundTransparency = 1
+cargoValText.Text = "Worth $0"
+cargoValText.TextColor3 = Color3.fromRGB(125, 250, 145)
+cargoValText.Font = Enum.Font.GothamBold
+cargoValText.TextSize = 13
+cargoValText.TextXAlignment = Enum.TextXAlignment.Right
+cargoValText.Parent = cargoCard
+
+local cargoBarBg = Instance.new("Frame")
+cargoBarBg.Size = UDim2.new(1, -18, 0, 14)
+cargoBarBg.Position = UDim2.new(0, 9, 0, 31)
+cargoBarBg.BackgroundColor3 = Color3.fromRGB(24, 32, 50)
+cargoBarBg.Parent = cargoCard
+corner(cargoBarBg, 7)
+
+local cargoBarFill = Instance.new("Frame")
+cargoBarFill.Size = UDim2.new(0, 0, 1, 0)
+cargoBarFill.BackgroundColor3 = Color3.fromRGB(70, 210, 255)
+cargoBarFill.Parent = cargoBarBg
+corner(cargoBarFill, 7)
+
+local cargoHint = Instance.new("TextLabel")
+cargoHint.Size = UDim2.new(1, 0, 1, 0)
+cargoHint.BackgroundTransparency = 1
+cargoHint.Text = "Return to HQ Sell Pad"
+cargoHint.TextColor3 = Color3.fromRGB(235, 245, 255)
+cargoHint.TextStrokeTransparency = 0.35
+cargoHint.Font = Enum.Font.GothamBold
+cargoHint.TextSize = 10
+cargoHint.Parent = cargoBarBg
+
+-- Right Card 3: Glendale Zone + Compact Compass
 local zoneCard = Instance.new("Frame")
-zoneCard.Size = UDim2.new(1, 0, 0, 56)
+zoneCard.Size = UDim2.new(1, 0, 0, 54)
 zoneCard.BackgroundColor3 = Color3.fromRGB(14, 20, 34)
 zoneCard.BackgroundTransparency = 0.04
 zoneCard.Parent = rightPanel
 corner(zoneCard, 12)
-stroke(zoneCard, Color3.fromRGB(80, 195, 255), 2)
+stroke(zoneCard, Color3.fromRGB(80, 195, 255), 1.8)
 
 local zoneLabel = Instance.new("TextLabel")
 zoneLabel.Name = "ZoneLabel"
-zoneLabel.Size = UDim2.new(1, -20, 0, 26)
+zoneLabel.Size = UDim2.new(1, -20, 0, 24)
 zoneLabel.Position = UDim2.new(0, 10, 0, 5)
 zoneLabel.BackgroundTransparency = 1
 zoneLabel.Text = "📍 Brand Blvd HQ Plaza"
@@ -298,7 +372,7 @@ zoneLabel.Parent = zoneCard
 
 local compassLabel = Instance.new("TextLabel")
 compassLabel.Size = UDim2.new(1, -20, 0, 18)
-compassLabel.Position = UDim2.new(0, 10, 0, 32)
+compassLabel.Position = UDim2.new(0, 10, 0, 30)
 compassLabel.BackgroundTransparency = 1
 compassLabel.Text = "W: Keppel • N: Verdugo • E: Nibley"
 compassLabel.TextColor3 = Color3.fromRGB(180, 198, 225)
@@ -307,13 +381,13 @@ compassLabel.TextSize = 11
 compassLabel.TextXAlignment = Enum.TextXAlignment.Right
 compassLabel.Parent = zoneCard
 
--- Right Card 3: Dog Walking Pack Counter
+-- Right Card 4: Dog Walking Pack Counter
 local dogCard = Instance.new("Frame")
-dogCard.Size = UDim2.new(1, 0, 0, 36)
+dogCard.Size = UDim2.new(1, 0, 0, 34)
 dogCard.BackgroundColor3 = Color3.fromRGB(14, 20, 34)
 dogCard.BackgroundTransparency = 0.04
 dogCard.Parent = rightPanel
-corner(dogCard, 11)
+corner(dogCard, 10)
 stroke(dogCard, Color3.fromRGB(245, 190, 75), 1.8)
 
 local dogBadge = Instance.new("TextLabel")
@@ -333,7 +407,7 @@ dogBadge.Parent = dogCard
 -- =====================================================================
 local actionDock = Instance.new("Frame")
 actionDock.Name = "ActionDock"
-actionDock.Size = UDim2.new(0, 226, 0, 265)
+actionDock.Size = UDim2.new(0, 230, 0, 265)
 actionDock.Position = UDim2.new(0, 14, 0.5, -132)
 actionDock.BackgroundTransparency = 1
 actionDock.Parent = gui
@@ -353,7 +427,6 @@ local function makeVisualButton(iconKind, titleText, subText, accentColor, callb
 	corner(btn, 13)
 	stroke(btn, accentColor, 2.2)
 
-	-- Bright colorful 42x42 Icon Tile on the left!
 	local iconTile = Instance.new("Frame")
 	iconTile.Name = "IconTile"
 	iconTile.Size = UDim2.new(0, 42, 0, 42)
@@ -394,12 +467,12 @@ end
 
 -- TOAST MESSAGE BANNER
 local toastLabel = Instance.new("TextLabel")
-toastLabel.Size = UDim2.new(0, 480, 0, 44)
-toastLabel.Position = UDim2.new(0.5, -240, 1, -135)
+toastLabel.Size = UDim2.new(0, 500, 0, 44)
+toastLabel.Position = UDim2.new(0.5, -250, 1, -135)
 toastLabel.BackgroundColor3 = Color3.fromRGB(14, 20, 34)
 toastLabel.BackgroundTransparency = 0.05
 toastLabel.Text = ""
-toastLabel.TextColor3 = Color3.fromRGB(255, 236, 115)
+toastLabel.TextColor3 = Color3.fromRGB(145, 255, 165)
 toastLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
 toastLabel.TextStrokeTransparency = 0.2
 toastLabel.Font = Enum.Font.GothamBold
@@ -407,7 +480,7 @@ toastLabel.TextSize = 15
 toastLabel.Visible = false
 toastLabel.Parent = gui
 corner(toastLabel, 12)
-stroke(toastLabel, Color3.fromRGB(80, 205, 255), 2)
+stroke(toastLabel, Color3.fromRGB(72, 220, 110), 2)
 
 local toastToken = 0
 local function showToast(msg)
@@ -422,11 +495,11 @@ local function showToast(msg)
 	end)
 end
 
--- 4-TAB SHOP & GARAGE MODAL
+-- 5-TAB SHOP & GARAGE MODAL (Vehicles | Backpacks | Drills | Blasters | Leashes)
 local shopModal = Instance.new("Frame")
 shopModal.Name = "ShopModal"
-shopModal.Size = UDim2.new(0, 640, 0, 460)
-shopModal.Position = UDim2.new(0.5, -320, 0.5, -230)
+shopModal.Size = UDim2.new(0, 680, 0, 468)
+shopModal.Position = UDim2.new(0.5, -340, 0.5, -234)
 shopModal.BackgroundColor3 = Color3.fromRGB(14, 19, 32)
 shopModal.Visible = false
 shopModal.Parent = gui
@@ -438,7 +511,7 @@ shopHeader.Size = UDim2.new(1, -70, 0, 46)
 shopHeader.Position = UDim2.new(0, 18, 0, 6)
 shopHeader.BackgroundTransparency = 1
 shopHeader.Text = "GLENDALE HQ SHOP & GARAGE"
-shopHeader.TextColor3 = Color3.fromRGB(255, 224, 75)
+shopHeader.TextColor3 = Color3.fromRGB(115, 250, 140)
 shopHeader.Font = Enum.Font.FredokaOne
 shopHeader.TextSize = 23
 shopHeader.TextXAlignment = Enum.TextXAlignment.Left
@@ -466,7 +539,7 @@ tabRow.Parent = shopModal
 
 local tabLayout = Instance.new("UIListLayout")
 tabLayout.FillDirection = Enum.FillDirection.Horizontal
-tabLayout.Padding = UDim.new(0, 8)
+tabLayout.Padding = UDim.new(0, 6)
 tabLayout.Parent = tabRow
 
 local listScroll = Instance.new("ScrollingFrame")
@@ -484,7 +557,7 @@ listLayout.Parent = listScroll
 
 local currentTab = "Vehicles"
 local tabButtons = {}
-local currentCredits = 0
+local currentCash = 0
 
 local function hasOwnedVehicle(vId)
 	local s = player:GetAttribute("OwnedVehicles") or ""
@@ -506,6 +579,7 @@ local function rebuildShopList()
 		end
 	end
 
+	local bpLv = player:GetAttribute("BackpackLevel") or 1
 	local drillLv = player:GetAttribute("DrillLevel") or 1
 	local blasterLv = player:GetAttribute("BlasterLevel") or 1
 	local leashLv = player:GetAttribute("LeashLevel") or 1
@@ -536,7 +610,7 @@ local function rebuildShopList()
 
 		local titleSuffix = item.Class and ("  [" .. string.upper(item.Class) .. "]") or ""
 		local nameLbl = Instance.new("TextLabel")
-		nameLbl.Size = UDim2.new(0.60, 0, 0, 26)
+		nameLbl.Size = UDim2.new(0.62, 0, 0, 26)
 		nameLbl.Position = UDim2.new(0, 60, 0, 10)
 		nameLbl.BackgroundTransparency = 1
 		nameLbl.Text = item.Name .. titleSuffix
@@ -548,7 +622,12 @@ local function rebuildShopList()
 
 		local statsText = item.Desc
 		if currentTab == "Vehicles" then
-			statsText = string.format("Speed %d • Plow %d DMG • %d Seat(s) — %s", item.MaxSpeed, item.MineDamage, item.Seats, item.Desc)
+			statsText = string.format(
+				"+%s Cargo • Speed %d • Plow %d DMG • %d Seat(s)",
+				formatNum(item.StorageCapacity or 0), item.MaxSpeed, item.MineDamage, item.Seats
+			)
+		elseif currentTab == "Backpacks" then
+			statsText = string.format("Holds %s Meteor Pieces — %s", formatNum(item.Capacity), item.Desc)
 		elseif currentTab == "Drills" then
 			statsText = string.format("%d Mining Power • Range %d — %s", item.Damage, item.Range, item.Desc)
 		elseif currentTab == "Blasters" then
@@ -570,8 +649,8 @@ local function rebuildShopList()
 		descLbl.Parent = card
 
 		local buyBtn = Instance.new("TextButton")
-		buyBtn.Size = UDim2.new(0, 148, 0, 46)
-		buyBtn.Position = UDim2.new(1, -158, 0.5, -23)
+		buyBtn.Size = UDim2.new(0, 152, 0, 46)
+		buyBtn.Position = UDim2.new(1, -162, 0.5, -23)
 		buyBtn.Font = Enum.Font.GothamBlack
 		buyBtn.TextSize = 14
 		buyBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -579,7 +658,7 @@ local function rebuildShopList()
 		buyBtn.Parent = card
 		corner(buyBtn, 10)
 
-		local canAfford = currentCredits >= (item.Cost or 0)
+		local canAfford = currentCash >= (item.Cost or 0)
 
 		if currentTab == "Vehicles" then
 			local owned = hasOwnedVehicle(item.Id)
@@ -590,18 +669,29 @@ local function rebuildShopList()
 				buyBtn.Text = "EQUIP & SPAWN"
 				buyBtn.BackgroundColor3 = Color3.fromRGB(40, 130, 225)
 			else
-				buyBtn.Text = "BUY  ⭐ " .. formatNum(item.Cost)
+				buyBtn.Text = "BUY  $" .. formatNum(item.Cost)
 				buyBtn.BackgroundColor3 = canAfford and Color3.fromRGB(34, 168, 95) or Color3.fromRGB(72, 80, 98)
 			end
 			buyBtn.MouseButton1Click:Connect(function()
 				ShopAction:FireServer("BuyOrEquipVehicle", item.Id)
 			end)
+		elseif currentTab == "Backpacks" then
+			if bpLv >= item.Id then
+				buyBtn.Text = bpLv == item.Id and "EQUIPPED" or "OWNED"
+				buyBtn.BackgroundColor3 = Color3.fromRGB(54, 68, 92)
+			else
+				buyBtn.Text = "BUY  $" .. formatNum(item.Cost)
+				buyBtn.BackgroundColor3 = canAfford and Color3.fromRGB(34, 168, 95) or Color3.fromRGB(72, 80, 98)
+				buyBtn.MouseButton1Click:Connect(function()
+					ShopAction:FireServer("BuyBackpack", item.Id)
+				end)
+			end
 		elseif currentTab == "Drills" then
 			if drillLv >= item.Id then
 				buyBtn.Text = drillLv == item.Id and "EQUIPPED" or "OWNED"
 				buyBtn.BackgroundColor3 = Color3.fromRGB(54, 68, 92)
 			else
-				buyBtn.Text = "BUY  ⭐ " .. formatNum(item.Cost)
+				buyBtn.Text = "BUY  $" .. formatNum(item.Cost)
 				buyBtn.BackgroundColor3 = canAfford and Color3.fromRGB(34, 168, 95) or Color3.fromRGB(72, 80, 98)
 				buyBtn.MouseButton1Click:Connect(function()
 					ShopAction:FireServer("BuyDrill", item.Id)
@@ -612,7 +702,7 @@ local function rebuildShopList()
 				buyBtn.Text = blasterLv == item.Id and "EQUIPPED" or "OWNED"
 				buyBtn.BackgroundColor3 = Color3.fromRGB(54, 68, 92)
 			else
-				buyBtn.Text = "BUY  ⭐ " .. formatNum(item.Cost)
+				buyBtn.Text = "BUY  $" .. formatNum(item.Cost)
 				buyBtn.BackgroundColor3 = canAfford and Color3.fromRGB(34, 168, 95) or Color3.fromRGB(72, 80, 98)
 				buyBtn.MouseButton1Click:Connect(function()
 					ShopAction:FireServer("BuyBlaster", item.Id)
@@ -623,7 +713,7 @@ local function rebuildShopList()
 				buyBtn.Text = leashLv == item.Id and "EQUIPPED" or "OWNED"
 				buyBtn.BackgroundColor3 = Color3.fromRGB(54, 68, 92)
 			else
-				buyBtn.Text = "BUY  ⭐ " .. formatNum(item.Cost)
+				buyBtn.Text = "BUY  $" .. formatNum(item.Cost)
 				buyBtn.BackgroundColor3 = canAfford and Color3.fromRGB(34, 168, 95) or Color3.fromRGB(72, 80, 98)
 				buyBtn.MouseButton1Click:Connect(function()
 					ShopAction:FireServer("BuyLeash", item.Id)
@@ -636,17 +726,18 @@ local function rebuildShopList()
 end
 
 for _, tabInfo in ipairs({
-	{ Key = "Vehicles", Label = "🚗 Vehicles (20)" },
-	{ Key = "Drills",   Label = "⛏ Drills (20)" },
-	{ Key = "Blasters", Label = "🫧 Blasters (20)" },
-	{ Key = "Leashes",  Label = "🐕 Leashes (6)" },
+	{ Key = "Vehicles",  Label = "🚗 Vehicles" },
+	{ Key = "Backpacks", Label = "🎒 Backpacks" },
+	{ Key = "Drills",    Label = "⛏ Drills" },
+	{ Key = "Blasters",  Label = "🫧 Blasters" },
+	{ Key = "Leashes",   Label = "🐕 Leashes" },
 }) do
 	local tb = Instance.new("TextButton")
-	tb.Size = UDim2.new(0.24, 0, 1, 0)
+	tb.Size = UDim2.new(0.192, 0, 1, 0)
 	tb.Text = tabInfo.Label
 	tb.TextColor3 = Color3.fromRGB(255, 255, 255)
 	tb.Font = Enum.Font.GothamBlack
-	tb.TextSize = 13
+	tb.TextSize = 12
 	tb.Parent = tabRow
 	corner(tb, 10)
 	tabButtons[tabInfo.Key] = tb
@@ -658,18 +749,18 @@ for _, tabInfo in ipairs({
 end
 
 -- Left Dock Visual Icon Buttons!
-makeVisualButton("shop", "SHOP & GARAGE", "Vehicles • Tools • Leashes", Color3.fromRGB(65, 185, 255), function()
+makeVisualButton("shop", "SHOP & GARAGE", "Rides • Packs • Tools", Color3.fromRGB(65, 185, 255), function()
 	shopModal.Visible = not shopModal.Visible
 	if shopModal.Visible then
 		rebuildShopList()
 	end
 end)
 
-makeVisualButton("vehicle", "SPAWN VEHICLE", "Call Your Equipped Ride", Color3.fromRGB(70, 235, 145), function()
+makeVisualButton("vehicle", "SPAWN VEHICLE", "Extra Cargo + Plow!", Color3.fromRGB(70, 235, 145), function()
 	SpawnVehicle:FireServer()
 end)
 
-makeVisualButton("hq", "GO TO HQ", "Teleport to Brand Blvd", Color3.fromRGB(185, 125, 255), function()
+makeVisualButton("hq", "GO TO HQ", "Sell Meteor Pieces ($)", Color3.fromRGB(185, 125, 255), function()
 	ShopAction:FireServer("TeleportHQ")
 end)
 
@@ -677,6 +768,38 @@ local returnDogsBtn = makeVisualButton("dogs", "RETURN DOGS", "Send Pack Back Ho
 	ShopAction:FireServer("ReturnDogs")
 end)
 returnDogsBtn.Visible = false
+
+-- Sync Storage / Cargo Bar!
+local function updateCargoHUD()
+	local pieces = player:GetAttribute("MeteorPieces") or 0
+	local maxCap = player:GetAttribute("MaxStorage") or 10
+	local val = player:GetAttribute("CargoValue") or 0
+	local inVeh = (player:GetAttribute("InVehicleId") or 0) > 0
+
+	local ratio = math.clamp(pieces / math.max(1, maxCap), 0, 1)
+	cargoBarFill.Size = UDim2.new(ratio, 0, 1, 0)
+	cargoText.Text = (inVeh and "🚚 " or "🎒 ") .. formatNum(pieces) .. " / " .. formatNum(maxCap) .. " Pieces"
+	cargoValText.Text = "Worth $" .. formatNum(val)
+
+	if pieces >= maxCap then
+		cargoBarFill.BackgroundColor3 = Color3.fromRGB(255, 85, 65)
+		cargoStroke.Color = Color3.fromRGB(255, 95, 65)
+		cargoHint.Text = "FULL! GO TO HQ SELL PAD!"
+	elseif pieces > 0 then
+		cargoBarFill.BackgroundColor3 = Color3.fromRGB(70, 215, 255)
+		cargoStroke.Color = Color3.fromRGB(85, 205, 255)
+		cargoHint.Text = "Return to HQ green pad to sell!"
+	else
+		cargoBarFill.BackgroundColor3 = Color3.fromRGB(70, 215, 255)
+		cargoStroke.Color = Color3.fromRGB(85, 205, 255)
+		cargoHint.Text = "Mine meteors to fill storage!"
+	end
+end
+
+for _, attr in ipairs({ "MeteorPieces", "MaxStorage", "CargoValue", "InVehicleId" }) do
+	player:GetAttributeChangedSignal(attr):Connect(updateCargoHUD)
+end
+updateCargoHUD()
 
 -- Sync Dog Badge & Return Dogs Button
 local function updateDogHUD()
@@ -691,15 +814,15 @@ player:GetAttributeChangedSignal("WalkingDogs"):Connect(updateDogHUD)
 player:GetAttributeChangedSignal("LeashLevel"):Connect(updateDogHUD)
 updateDogHUD()
 
--- Live Credits & Shop Sync
-local function watchCredits()
+-- Live Cash ($) & Shop Sync
+local function watchCash()
 	local ls = player:WaitForChild("leaderstats", 15)
 	if not ls then return end
-	local c = ls:WaitForChild("Credits", 15)
+	local c = ls:WaitForChild("Cash", 15)
 	if not c then return end
 	local function update()
-		currentCredits = c.Value
-		creditsLabel.Text = "⭐ " .. formatNum(c.Value) .. " Credits"
+		currentCash = c.Value
+		cashLabel.Text = "$" .. formatNum(c.Value)
 		if shopModal.Visible then
 			rebuildShopList()
 		end
@@ -707,9 +830,9 @@ local function watchCredits()
 	c.Changed:Connect(update)
 	update()
 end
-task.spawn(watchCredits)
+task.spawn(watchCash)
 
-for _, attr in ipairs({ "DrillLevel", "BlasterLevel", "LeashLevel", "EquippedVehicle", "OwnedVehicles" }) do
+for _, attr in ipairs({ "BackpackLevel", "DrillLevel", "BlasterLevel", "LeashLevel", "EquippedVehicle", "OwnedVehicles" }) do
 	player:GetAttributeChangedSignal(attr):Connect(function()
 		if shopModal.Visible then
 			rebuildShopList()
@@ -738,11 +861,11 @@ BossAlert.OnClientEvent:Connect(function(kind, data)
 		bossHpText.Text = formatNum(data.HP) .. " / " .. formatNum(data.MaxHP) .. " HP"
 	elseif kind == "Defeated" then
 		bossFrame.Visible = false
-		showToast("🏆 Dread Titan Banished! Huge Credits awarded to the team!")
+		showToast("🏆 Dread Titan Banished! Huge Cash ($) awarded to the team!")
 	end
 end)
 
--- WORLD EVENT HANDLER: Meteor Shower & Alien UFO Invasion (Top-Center + Smooth Sky Shift!)
+-- WORLD EVENT HANDLER: Meteor Shower & Alien UFO Invasion
 local SUNNY_AMBIENT = Color3.fromRGB(138, 143, 158)
 local function setEventSky(eventType)
 	local ti = TweenInfo.new(2.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -780,13 +903,13 @@ WorldEvent.OnClientEvent:Connect(function(kind, data)
 			eventStroke.Color = Color3.fromRGB(85, 255, 95)
 			eventTitle.TextColor3 = Color3.fromRGB(120, 255, 115)
 			eventBarFill.BackgroundColor3 = Color3.fromRGB(85, 255, 95)
-			showToast("🛸 Look up! An Alien Mothership is deploying monsters (2x Credits)!")
+			showToast("🛸 Look up! An Alien Mothership is deploying monsters (2x Cash $)!")
 		else
 			eventFrame.BackgroundColor3 = Color3.fromRGB(20, 22, 50)
 			eventStroke.Color = Color3.fromRGB(125, 185, 255)
 			eventTitle.TextColor3 = Color3.fromRGB(255, 228, 90)
 			eventBarFill.BackgroundColor3 = Color3.fromRGB(95, 205, 255)
-			showToast("☄ Meteor Shower over Glendale! Fresh meteors + 2x Mining Credits!")
+			showToast("☄ Meteor Shower over Glendale! Fresh meteors + 2x Piece Value!")
 		end
 		setEventSky(data.Type)
 
@@ -800,7 +923,7 @@ WorldEvent.OnClientEvent:Connect(function(kind, data)
 		if data and data.Type == "AlienInvasion" then
 			showToast("🛸 The Alien Mothership warped away! Sunny skies return to Glendale.")
 		else
-			showToast("☄ The Meteor Shower ended — go mine all the fresh craters!")
+			showToast("☄ The Meteor Shower ended — bring your pieces back to HQ to sell!")
 		end
 	end
 end)
@@ -819,7 +942,7 @@ task.spawn(function()
 	end
 end)
 
--- Open Shop on glowing HQ ShopPad
+-- Open Shop on glowing cyan HQ ShopPad
 task.spawn(function()
 	local mapFolder = workspace:WaitForChild("GlendaleMap", 15)
 	local hqFolder = mapFolder and mapFolder:FindFirstChild("BrandBlvdHQ")
@@ -837,6 +960,38 @@ task.spawn(function()
 		end)
 	end
 end)
+
+-- Floating text helper
+local function spawnFloatingText(worldPos, text, color)
+	if not worldPos then return end
+	local anchor = Instance.new("Part")
+	anchor.Size = Vector3.new(0.5, 0.5, 0.5)
+	anchor.Transparency = 1
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.Position = worldPos + Vector3.new(0, 3, 0)
+	anchor.Parent = workspace
+
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.new(0, 135, 0, 34)
+	bb.AlwaysOnTop = true
+	bb.Parent = anchor
+
+	local txt = Instance.new("TextLabel")
+	txt.Size = UDim2.new(1, 0, 1, 0)
+	txt.BackgroundTransparency = 1
+	txt.Text = text
+	txt.TextColor3 = color
+	txt.TextStrokeTransparency = 0.15
+	txt.Font = Enum.Font.FredokaOne
+	txt.TextScaled = true
+	txt.Parent = bb
+
+	TweenService:Create(anchor, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Position = anchor.Position + Vector3.new(0, 8, 0),
+	}):Play()
+	Debris:AddItem(anchor, 0.95)
+end
 
 -- SNAPPY 60FPS CLIENT VISUAL EFFECTS
 VisualFX.OnClientEvent:Connect(function(kind, data)
@@ -934,42 +1089,20 @@ VisualFX.OnClientEvent:Connect(function(kind, data)
 		}):Play()
 		Debris:AddItem(ring, 0.42)
 
+	elseif kind == "PiecePopup" then
+		if data.Reason and data.Reason ~= "" then
+			showToast("☄ +" .. formatNum(data.Pieces) .. " Pieces — " .. data.Reason)
+		end
+		spawnFloatingText(data.Position, "+" .. formatNum(data.Pieces) .. " Pieces", Color3.fromRGB(115, 235, 255))
+
 	elseif kind == "CreditPopup" then
 		if data.Reason and data.Reason ~= "" then
-			showToast("⭐ +" .. formatNum(data.Amount) .. " Credits — " .. data.Reason)
+			showToast("💵 +$" .. formatNum(data.Amount) .. " — " .. data.Reason)
 		end
-		if data.Position then
-			local anchor = Instance.new("Part")
-			anchor.Size = Vector3.new(0.5, 0.5, 0.5)
-			anchor.Transparency = 1
-			anchor.Anchored = true
-			anchor.CanCollide = false
-			anchor.Position = data.Position + Vector3.new(0, 3, 0)
-			anchor.Parent = workspace
-
-			local bb = Instance.new("BillboardGui")
-			bb.Size = UDim2.new(0, 120, 0, 34)
-			bb.AlwaysOnTop = true
-			bb.Parent = anchor
-
-			local txt = Instance.new("TextLabel")
-			txt.Size = UDim2.new(1, 0, 1, 0)
-			txt.BackgroundTransparency = 1
-			txt.Text = "+⭐" .. formatNum(data.Amount)
-			txt.TextColor3 = Color3.fromRGB(255, 235, 70)
-			txt.TextStrokeTransparency = 0.15
-			txt.Font = Enum.Font.FredokaOne
-			txt.TextScaled = true
-			txt.Parent = bb
-
-			TweenService:Create(anchor, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				Position = anchor.Position + Vector3.new(0, 8, 0),
-			}):Play()
-			Debris:AddItem(anchor, 0.95)
-		end
+		spawnFloatingText(data.Position, "+$" .. formatNum(data.Amount), Color3.fromRGB(110, 255, 135))
 	end
 end)
 
 task.delay(1.5, function()
-	showToast("☄ Mine meteors, watch for World Events, or walk neighborhood dogs!")
+	showToast("☄ Mine meteor pieces & bring them to the green HQ Sell Pad for $!")
 end)

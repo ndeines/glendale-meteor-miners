@@ -1,6 +1,6 @@
 -- PlayerDataManager.server.lua (ServerScriptService/PlayerDataManager)
--- Sets up leaderstats, safe DataStore saving, Shop purchases (Vehicles, Drills,
--- Blasters, Leashes), and HQ Teleport.
+-- Sets up leaderstats (Cash $ & Meteors), safe DataStore saving, Shop purchases
+-- (Vehicles, Backpacks, Drills, Blasters, Leashes), HQ Sell Pad, and HQ Teleport.
 
 local Players = game:GetService("Players")
 local DataStoreService = game:GetService("DataStoreService")
@@ -12,7 +12,7 @@ local PlayerState = require(ServerScriptService:WaitForChild("PlayerState"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local ShopAction = Remotes:WaitForChild("ShopAction")
 
-local DATA_STORE_NAME = "GlendaleMeteorMiners_v2"
+local DATA_STORE_NAME = "GlendaleMeteorMiners_v3"
 local dataStore = nil
 pcall(function()
 	dataStore = DataStoreService:GetDataStore(DATA_STORE_NAME)
@@ -43,10 +43,10 @@ local function onPlayerAdded(player)
 	ls.Name = "leaderstats"
 	ls.Parent = player
 
-	local creditsVal = Instance.new("IntValue")
-	creditsVal.Name = "Credits"
-	creditsVal.Value = GameConfig.StartingCredits
-	creditsVal.Parent = ls
+	local cashVal = Instance.new("IntValue")
+	cashVal.Name = "Cash"
+	cashVal.Value = GameConfig.StartingCash
+	cashVal.Parent = ls
 
 	local meteorsVal = Instance.new("IntValue")
 	meteorsVal.Name = "Meteors"
@@ -84,11 +84,53 @@ game:BindToClose(function()
 	end
 end)
 
+-- HQ Sell Pad proximity monitor (works cleanly on foot AND driving huge trucks straight over it!)
+task.spawn(function()
+	local mapFolder = workspace:WaitForChild("GlendaleMap", 15)
+	local hqFolder = mapFolder and mapFolder:WaitForChild("BrandBlvdHQ", 15)
+	local sellPad = hqFolder and hqFolder:WaitForChild("SellPad", 15)
+	local sellCenter = sellPad and sellPad.Position or Vector3.new(58, 1, 20)
+
+	while true do
+		task.wait(0.35)
+		for _, player in ipairs(Players:GetPlayers()) do
+			local profile = PlayerState.Get(player)
+			if profile and profile.MeteorPieces > 0 then
+				local char = player.Character
+				local hrp = char and char:FindFirstChild("HumanoidRootPart")
+				if hrp then
+					local flatDist = Vector3.new(hrp.Position.X - sellCenter.X, 0, hrp.Position.Z - sellCenter.Z).Magnitude
+					if flatDist <= 22 then
+						PlayerState.SellAllCargo(player, hrp.Position + Vector3.new(0, 3, 0))
+					end
+				end
+			end
+		end
+	end
+end)
+
 ShopAction.OnServerEvent:Connect(function(player, action, itemId)
 	local profile = PlayerState.Get(player)
 	if not profile then return end
 
-	if action == "BuyDrill" then
+	if action == "BuyBackpack" then
+		local nextLevel = tonumber(itemId)
+		local bp = nextLevel and GameConfig.Backpacks[nextLevel]
+		if not bp then return end
+		if profile.BackpackLevel >= nextLevel then
+			ShopAction:FireClient(player, "Toast", "Already own a bigger or equal Backpack!")
+			return
+		end
+		if profile.Cash < bp.Cost then
+			ShopAction:FireClient(player, "Toast", "Need $" .. tostring(bp.Cost - profile.Cash) .. " more!")
+			return
+		end
+		profile.Cash -= bp.Cost
+		profile.BackpackLevel = nextLevel
+		PlayerState.SyncAttributes(player)
+		ShopAction:FireClient(player, "Toast", "Equipped " .. bp.Name .. " (Holds " .. tostring(bp.Capacity) .. " pieces)!")
+
+	elseif action == "BuyDrill" then
 		local nextLevel = tonumber(itemId)
 		local drill = nextLevel and GameConfig.Drills[nextLevel]
 		if not drill then return end
@@ -96,11 +138,11 @@ ShopAction.OnServerEvent:Connect(function(player, action, itemId)
 			ShopAction:FireClient(player, "Toast", "Already unlocked a better or equal Drill!")
 			return
 		end
-		if profile.Credits < drill.Cost then
-			ShopAction:FireClient(player, "Toast", "Need " .. tostring(drill.Cost - profile.Credits) .. " more Credits!")
+		if profile.Cash < drill.Cost then
+			ShopAction:FireClient(player, "Toast", "Need $" .. tostring(drill.Cost - profile.Cash) .. " more!")
 			return
 		end
-		profile.Credits -= drill.Cost
+		profile.Cash -= drill.Cost
 		profile.DrillLevel = nextLevel
 		PlayerState.SyncAttributes(player)
 		ShopAction:FireClient(player, "Toast", "Upgraded to " .. drill.Name .. "!")
@@ -113,11 +155,11 @@ ShopAction.OnServerEvent:Connect(function(player, action, itemId)
 			ShopAction:FireClient(player, "Toast", "Already unlocked a better or equal Blaster!")
 			return
 		end
-		if profile.Credits < blaster.Cost then
-			ShopAction:FireClient(player, "Toast", "Need " .. tostring(blaster.Cost - profile.Credits) .. " more Credits!")
+		if profile.Cash < blaster.Cost then
+			ShopAction:FireClient(player, "Toast", "Need $" .. tostring(blaster.Cost - profile.Cash) .. " more!")
 			return
 		end
-		profile.Credits -= blaster.Cost
+		profile.Cash -= blaster.Cost
 		profile.BlasterLevel = nextLevel
 		PlayerState.SyncAttributes(player)
 		ShopAction:FireClient(player, "Toast", "Upgraded to " .. blaster.Name .. "!")
@@ -130,11 +172,11 @@ ShopAction.OnServerEvent:Connect(function(player, action, itemId)
 			ShopAction:FireClient(player, "Toast", "Already unlocked this or a better Leash!")
 			return
 		end
-		if profile.Credits < leash.Cost then
-			ShopAction:FireClient(player, "Toast", "Need " .. tostring(leash.Cost - profile.Credits) .. " more Credits!")
+		if profile.Cash < leash.Cost then
+			ShopAction:FireClient(player, "Toast", "Need $" .. tostring(leash.Cost - profile.Cash) .. " more!")
 			return
 		end
-		profile.Credits -= leash.Cost
+		profile.Cash -= leash.Cost
 		profile.LeashLevel = nextLevel
 		PlayerState.SyncAttributes(player)
 		ShopAction:FireClient(player, "Toast", "Unlocked " .. leash.Name .. " (Up to " .. tostring(leash.MaxDogs) .. " dogs)!")
@@ -150,15 +192,15 @@ ShopAction.OnServerEvent:Connect(function(player, action, itemId)
 			ShopAction:FireClient(player, "Toast", "Spawning " .. vCfg.Name .. "!")
 			player:SetAttribute("RequestSpawnVehicle", os.clock())
 		else
-			if profile.Credits < vCfg.Cost then
-				ShopAction:FireClient(player, "Toast", "Need " .. tostring(vCfg.Cost - profile.Credits) .. " more Credits!")
+			if profile.Cash < vCfg.Cost then
+				ShopAction:FireClient(player, "Toast", "Need $" .. tostring(vCfg.Cost - profile.Cash) .. " more!")
 				return
 			end
-			profile.Credits -= vCfg.Cost
+			profile.Cash -= vCfg.Cost
 			profile.OwnedVehicles[vId] = true
 			profile.EquippedVehicle = vId
 			PlayerState.SyncAttributes(player)
-			ShopAction:FireClient(player, "Toast", "Unlocked " .. vCfg.Name .. "! Let's roll!")
+			ShopAction:FireClient(player, "Toast", "Unlocked " .. vCfg.Name .. " (+" .. tostring(vCfg.StorageCapacity) .. " cargo)!")
 			player:SetAttribute("RequestSpawnVehicle", os.clock())
 		end
 
@@ -174,8 +216,9 @@ ShopAction.OnServerEvent:Connect(function(player, action, itemId)
 			task.wait(0.08)
 		end
 		if hrp then
-			hrp.CFrame = CFrame.new(math.random(-28, 28), 6, 40 + math.random(-15, 15))
-			ShopAction:FireClient(player, "Toast", "Teleported to Brand Blvd HQ!")
+			-- Drop right near HQ Plaza & Sell Pad!
+			hrp.CFrame = CFrame.new(math.random(12, 34), 6, 36 + math.random(-10, 10))
+			ShopAction:FireClient(player, "Toast", "Teleported to Brand Blvd HQ! Step onto the green Sell Pad!")
 		end
 	end
 end)

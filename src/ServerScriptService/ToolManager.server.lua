@@ -209,10 +209,64 @@ local function refreshPlayerTools(player)
 	buildBlasterTool(profile.BlasterLevel).Parent = backpack
 end
 
+-- Lightweight 3-part evolving 3D Backpack worn on the player's back!
+local function refreshBackpackVisual(player)
+	local char = player.Character
+	if not char then return end
+	local old = char:FindFirstChild("PlayerMiningBackpack")
+	if old then old:Destroy() end
+
+	local torso = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+	if not torso then return end
+
+	local level = player:GetAttribute("BackpackLevel") or 1
+	local bpCfg = GameConfig.Backpacks[level] or GameConfig.Backpacks[1]
+	local s = bpCfg.Scale or 1.0
+
+	local model = Instance.new("Model")
+	model.Name = "PlayerMiningBackpack"
+
+	local mainPack = makeToolPart(
+		"PackBody",
+		Vector3.new(1.55 * s, 1.85 * s, 0.9 * s),
+		bpCfg.Color,
+		level >= 11 and Enum.Material.Metal or Enum.Material.SmoothPlastic,
+		Enum.PartType.Block,
+		model,
+		torso.CFrame * CFrame.new(0, 0.05, 0.72 + 0.35 * s)
+	)
+	weld(torso, mainPack)
+
+	local lid = makeToolPart(
+		"PackTrim",
+		Vector3.new(1.62 * s, 0.42 * s, 0.96 * s),
+		bpCfg.Accent,
+		level >= 7 and Enum.Material.Neon or Enum.Material.SmoothPlastic,
+		Enum.PartType.Block,
+		model,
+		mainPack.CFrame * CFrame.new(0, 0.78 * s, 0)
+	)
+	weld(mainPack, lid)
+
+	local pocket = makeToolPart(
+		"PackPocket",
+		Vector3.new(1.1 * s, 0.72 * s, 0.32 * s),
+		bpCfg.Accent,
+		Enum.Material.SmoothPlastic,
+		Enum.PartType.Block,
+		model,
+		mainPack.CFrame * CFrame.new(0, -0.3 * s, 0.48 * s)
+	)
+	weld(mainPack, pocket)
+
+	model.Parent = char
+end
+
 local function hookPlayer(player)
 	player.CharacterAdded:Connect(function()
 		task.wait(0.25)
 		refreshPlayerTools(player)
+		refreshBackpackVisual(player)
 	end)
 
 	player:GetAttributeChangedSignal("DrillLevel"):Connect(function()
@@ -223,10 +277,15 @@ local function hookPlayer(player)
 		refreshPlayerTools(player)
 	end)
 
+	player:GetAttributeChangedSignal("BackpackLevel"):Connect(function()
+		refreshBackpackVisual(player)
+	end)
+
 	if player.Character then
 		task.spawn(function()
 			task.wait(0.3)
 			refreshPlayerTools(player)
+			refreshBackpackVisual(player)
 		end)
 	end
 end

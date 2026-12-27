@@ -636,10 +636,36 @@ def build_glendale_map(workspace_node):
         hq.add(make_part(f"HQ_BayPillar_{bx}", (bx - 12, 11, -2), (3, 22, 3), (70, 220, 255), material="Neon"))
     hq.add(make_part("HQ_BayPillar_R", (40, 11, -2), (3, 22, 3), (70, 220, 255), material="Neon"))
 
-    # Glowing Green Interactive ShopPad (stepping on it opens the Shop!)
-    shop_pad = make_part("ShopPad", (-58, 0.45, 20), (22, 0.5, 22), (65, 235, 135), material="Neon")
-    add_surface_sign(shop_pad, "STEP HERE FOR\nSHOP & GARAGE!", bg_rgb=(20, 88, 52), text_rgb=(255, 255, 255), face="Top")
+    # Glowing Cyan Interactive ShopPad (West side of HQ Plaza)
+    shop_pad = make_part("ShopPad", (-64, 0.45, 22), (24, 0.5, 24), (60, 195, 255), material="Neon")
+    add_surface_sign(shop_pad, "SHOP & GARAGE\nUPGRADES", bg_rgb=(18, 42, 82), text_rgb=(255, 255, 255), face="Top")
     hq.add(shop_pad)
+
+    # Glowing Emerald Drive-In SELL PAD (East side of HQ Plaza — step or drive straight over to cash in!)
+    sell_pad = make_part("SellPad", (64, 0.45, 22), (32, 0.5, 32), (55, 235, 110), material="Neon")
+    add_surface_sign(sell_pad, "$ SELL METEORS $\nDRIVE OR STEP HERE!", bg_rgb=(18, 92, 46), text_rgb=(255, 245, 110), face="Top")
+    hq.add(sell_pad)
+
+    # Tall Sell Refinery Arch + soft green sky beacon so kids can spot HQ Sell Pad from across Glendale!
+    hq.add(make_part("SellPillarL", (46, 11, 22), (2.6, 22, 2.6), (55, 235, 110), material="Neon"))
+    hq.add(make_part("SellPillarR", (82, 11, 22), (2.6, 22, 2.6), (55, 235, 110), material="Neon"))
+    sell_sign = make_part("SellSign", (64, 24, 22), (40, 8.5, 2.2), (16, 78, 40), material="SmoothPlastic")
+    add_surface_sign(sell_sign, "$ SELL METEOR PIECES HERE $", bg_rgb=(16, 78, 40), text_rgb=(255, 235, 80), face="Front")
+    add_surface_sign(sell_sign, "$ SELL METEOR PIECES HERE $", bg_rgb=(16, 78, 40), text_rgb=(255, 235, 80), face="Back")
+    hq.add(sell_sign)
+    hq.add(
+        make_part(
+            "SellSkyBeacon",
+            (64, 110, 22),
+            (180, 4.5, 4.5),
+            (60, 245, 115),
+            material="Neon",
+            shape="Cylinder",
+            rot=(0, 0, 90),
+            transparency=0.72,
+            can_collide=False,
+        )
+    )
 
     # HQ Rooftop Banner Sign
     hq_sign = make_part("HQ_MainSign", (0, 35, -2), (76, 12, 2.0), (22, 32, 58), material="SmoothPlastic")
@@ -647,11 +673,11 @@ def build_glendale_map(workspace_node):
     add_surface_sign(hq_sign, "GLENDALE METEOR MINERS HQ", bg_rgb=(22, 32, 58), text_rgb=(255, 225, 70), face="Back")
     hq.add(hq_sign)
 
-    # Helpful Welcome Board facing spawn
-    guide_board = make_part("HQ_GuideSign", (58, 8.5, 20), (30, 13, 1.5), (26, 36, 62), material="SmoothPlastic", rot=(0, -25, 0))
+    # Helpful Welcome Board on South-West corner of HQ Plaza
+    guide_board = make_part("HQ_GuideSign", (-64, 8.5, 80), (32, 13, 1.5), (26, 36, 62), material="SmoothPlastic", rot=(0, 20, 0))
     add_surface_sign(
         guide_board,
-        "1. MINE METEORS (WEST / NORTH / EAST)\n2. BUY BIGGER VEHICLES AT SHOP\n3. TEAM UP AT NIBLEY PARK BOSSES!",
+        "1. MINE METEOR PIECES\n2. RETURN TO GREEN SELL PAD FOR $\n3. UPGRADE BACKPACKS & VEHICLES!",
         bg_rgb=(26, 36, 62),
         text_rgb=(170, 240, 255),
         face="Front",

@@ -351,18 +351,32 @@ local function buildVehicleModel(player, vCfg)
 	model.PrimaryPart = chassis
 	model.Parent = vehiclesFolder
 
+	local activeDriver = nil
 	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
 		local occ = seat.Occupant
 		if occ then
 			local driverPlr = Players:GetPlayerFromCharacter(occ.Parent)
 			if driverPlr then
+				activeDriver = driverPlr
+				PlayerState.SetSeatedVehicle(driverPlr, vCfg.Id)
 				pcall(function()
 					chassis:SetNetworkOwner(driverPlr)
 				end)
 			end
 		else
+			if activeDriver then
+				PlayerState.SetSeatedVehicle(activeDriver, 0)
+				activeDriver = nil
+			end
 			lv.VectorVelocity = Vector3.zero
 			av.AngularVelocity = Vector3.zero
+		end
+	end)
+
+	model.Destroying:Connect(function()
+		if activeDriver then
+			PlayerState.SetSeatedVehicle(activeDriver, 0)
+			activeDriver = nil
 		end
 	end)
 
@@ -374,7 +388,7 @@ local function spawnForPlayer(player)
 	if not profile then return end
 
 	if profile.EquippedVehicle == 0 then
-		Remotes.ShopAction:FireClient(player, "Toast", "Earn 120 Credits & unlock the Astro Quad in Shop!")
+		Remotes.ShopAction:FireClient(player, "Toast", "Earn $120 & unlock the Astro Quad (+30 Cargo) in Shop!")
 		return
 	end
 
