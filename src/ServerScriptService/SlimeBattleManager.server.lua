@@ -1,7 +1,7 @@
--- SlimeBattleManager.lua (ServerScriptService/SlimeBattleManager)
--- Spawns playful, non-violent Space Slimes across Glendale, handles Star-Pop Bubble
--- projectiles (from both on-foot Blasters and Vehicle Cannons), and runs the
--- multiplayer Nibley Park Mega-Slime Boss Event!
+-- SlimeBattleManager.server.lua (ServerScriptService/SlimeBattleManager)
+-- Spawns menacing dark-armored Crater Monsters across Glendale (visually distinct from
+-- bright crystal meteors!) + the towering OBSIDIAN DREAD TITAN Boss at Nibley Park!
+-- All creatures use lightweight anchored CFrame animation for silky multiplayer FPS.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,26 +16,71 @@ local FireBlaster = Remotes:WaitForChild("FireBlaster")
 local BossAlert = Remotes:WaitForChild("BossAlert")
 local VisualFX = Remotes:WaitForChild("VisualFX")
 
-local slimesFolder = Instance.new("Folder")
-slimesFolder.Name = "SpaceSlimes"
-slimesFolder.Parent = workspace
+local monstersFolder = Instance.new("Folder")
+monstersFolder.Name = "CraterMonsters"
+monstersFolder.Parent = workspace
 
-local SLIME_ZONES = {
-	{ Name = "Keppel Jelly Slime", MinX = -555, MaxX = -415, MinZ = -150, MaxZ = 125, HP = 65,  Reward = 45,  Size = 5.0, Color = Color3.fromRGB(70, 235, 160) },
-	{ Name = "Rossmoyne Bouncer",  MinX = -320, MaxX = 320,  MinZ = -225, MaxZ = 300, HP = 125, Reward = 95,  Size = 6.2, Color = Color3.fromRGB(180, 95, 255) },
-	{ Name = "Nibley Solar Slime", MinX = 395,  MaxX = 555,  MinZ = -200, MaxZ = 65,  HP = 230, Reward = 175, Size = 7.4, Color = Color3.fromRGB(255, 195, 55) },
-	{ Name = "Foothill Cosmic Blob", MinX = -480, MaxX = 480, MinZ = -405, MaxZ = -295, HP = 360, Reward = 290, Size = 8.4, Color = Color3.fromRGB(255, 85, 200) },
+-- Dark, distinctive monster archetypes per Glendale zone (NOT pastel glowing balls!)
+local MONSTER_ZONES = {
+	{
+		Name = "Crater Scuttler",
+		MinX = -555, MaxX = -415, MinZ = -150, MaxZ = 125,
+		HP = 75, Reward = 55, Scale = 1.0,
+		ArmorColor = Color3.fromRGB(34, 38, 44),
+		SpikeColor = Color3.fromRGB(58, 66, 56),
+		EyeColor = Color3.fromRGB(115, 255, 45), -- Acid venom green eyes!
+	},
+	{
+		Name = "Obsidian Stalker",
+		MinX = -320, MaxX = 320, MinZ = -225, MaxZ = 300,
+		HP = 185, Reward = 140, Scale = 1.25,
+		ArmorColor = Color3.fromRGB(28, 26, 36),
+		SpikeColor = Color3.fromRGB(62, 46, 54),
+		EyeColor = Color3.fromRGB(255, 115, 20), -- Fierce ember orange eyes!
+	},
+	{
+		Name = "Nibley Iron Ravager",
+		MinX = 395, MaxX = 555, MinZ = -200, MaxZ = 65,
+		HP = 420, Reward = 340, Scale = 1.48,
+		ArmorColor = Color3.fromRGB(24, 24, 28),
+		SpikeColor = Color3.fromRGB(88, 28, 32),
+		EyeColor = Color3.fromRGB(255, 35, 45), -- Crimson predator eyes!
+	},
+	{
+		Name = "Verdugo Void Reaver",
+		MinX = -480, MaxX = 480, MinZ = -405, MaxZ = -295,
+		HP = 950, Reward = 820, Scale = 1.72,
+		ArmorColor = Color3.fromRGB(16, 14, 24),
+		SpikeColor = Color3.fromRGB(72, 20, 48),
+		EyeColor = Color3.fromRGB(255, 25, 90), -- Fiery shadow-red eyes!
+	},
 }
 
 local activeBoss = nil
-local bossContributors = {} -- [player] = damageDealt
+local bossContributors = {}
 
-local function updateSlimeBar(model)
+local function makeMonsterPart(model, name, size, color, material, shape, canCollide, transparency)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = size
+	p.Color = color
+	p.Material = material or Enum.Material.Slate
+	if shape then p.Shape = shape end
+	p.Anchored = true
+	p.CanCollide = canCollide or false
+	p.Transparency = transparency or 0
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = model
+	return p
+end
+
+local function updateMonsterBar(model)
 	local body = model.PrimaryPart
 	if not body then return end
 	local hp = model:GetAttribute("Health") or 0
 	local maxHp = model:GetAttribute("MaxHealth") or 1
-	local bb = body:FindFirstChild("SlimeBillboard")
+	local bb = body:FindFirstChild("MonsterBillboard")
 	if not bb then return end
 	local fill = bb:FindFirstChild("BarBg") and bb.BarBg:FindFirstChild("Fill")
 	if fill then
@@ -45,116 +90,126 @@ local function updateSlimeBar(model)
 		BossAlert:FireAllClients("Update", {
 			HP = math.max(0, math.ceil(hp)),
 			MaxHP = maxHp,
-			Name = model:GetAttribute("DisplayName") or "MEGA SLIME KING",
+			Name = model:GetAttribute("DisplayName") or "OBSIDIAN DREAD TITAN",
 		})
 	end
 end
 
-local function createSlimeModel(name, x, z, size, hp, reward, color, isBoss)
-	local y = GameConfig.GetGroundY(x, z) + size * 0.52
+-- Builds a menacing dark-armored horned Crater Monster or towering Dread Titan Boss!
+local function createMonsterModel(cfg, x, z, isBoss)
+	local s = isBoss and 3.6 or cfg.Scale
+	local y = GameConfig.GetGroundY(x, z) + (isBoss and 11.5 or (3.2 * s))
 
 	local model = Instance.new("Model")
-	model.Name = isBoss and "NibleyBossSlime" or "SpaceSlime"
-	model:SetAttribute("DisplayName", name)
-	model:SetAttribute("Health", hp)
-	model:SetAttribute("MaxHealth", hp)
-	model:SetAttribute("Reward", reward)
+	model.Name = isBoss and "NibleyDreadBoss" or "CraterMonster"
+	model:SetAttribute("DisplayName", cfg.Name)
+	model:SetAttribute("Health", cfg.HP)
+	model:SetAttribute("MaxHealth", cfg.HP)
+	model:SetAttribute("Reward", cfg.Reward)
 	model:SetAttribute("IsBoss", isBoss or false)
 	model:SetAttribute("BaseX", x)
 	model:SetAttribute("BaseZ", z)
 	model:SetAttribute("Phase", math.random() * 6.28)
-	model:SetAttribute("SlimeColor", color)
+	model:SetAttribute("Scale", s)
+	model:SetAttribute("EyeColor", cfg.EyeColor)
 
-	local body = Instance.new("Part")
-	body.Name = "Body"
-	body.Shape = Enum.PartType.Ball
-	body.Size = Vector3.new(size, size * 0.85, size)
-	body.Color = color
-	body.Material = Enum.Material.Neon
-	body.Transparency = 0.15
-	body.Anchored = true
-	body.CanCollide = true
+	-- Dark armored torso / carapace (matte Slate & CorrodedMetal — looks scary & heavy!)
+	local body = makeMonsterPart(
+		model,
+		"Body",
+		isBoss and Vector3.new(11, 13, 8.5) or Vector3.new(4.2 * s, 3.0 * s, 5.2 * s),
+		cfg.ArmorColor,
+		Enum.Material.Slate,
+		Enum.PartType.Block,
+		true,
+		0
+	)
 	body.CFrame = CFrame.new(x, y, z)
-	body.Parent = model
 
-	-- Cute cartoon eyes so Slimes look playful and fun for a 9-year-old!
-	local function addEye(side)
-		local white = Instance.new("Part")
-		white.Name = side > 0 and "EyeR" or "EyeL"
-		white.Shape = Enum.PartType.Ball
-		white.Size = Vector3.new(size * 0.24, size * 0.24, size * 0.24)
-		white.Color = Color3.fromRGB(255, 255, 255)
-		white.Material = Enum.Material.SmoothPlastic
-		white.Anchored = true
-		white.CanCollide = false
-		white.Parent = model
+	-- Head / Armored Skull
+	makeMonsterPart(
+		model,
+		"Head",
+		isBoss and Vector3.new(7.5, 6.2, 7.0) or Vector3.new(3.2 * s, 2.4 * s, 3.0 * s),
+		Color3.fromRGB(20, 20, 26),
+		Enum.Material.CorrodedMetal,
+		Enum.PartType.Block,
+		false,
+		0
+	)
 
-		local pupil = Instance.new("Part")
-		pupil.Name = side > 0 and "PupilR" or "PupilL"
-		pupil.Shape = Enum.PartType.Ball
-		pupil.Size = Vector3.new(size * 0.12, size * 0.12, size * 0.12)
-		pupil.Color = Color3.fromRGB(20, 20, 30)
-		pupil.Material = Enum.Material.SmoothPlastic
-		pupil.Anchored = true
-		pupil.CanCollide = false
-		pupil.Parent = model
-	end
-	addEye(-1)
-	addEye(1)
+	-- Angry slanted glowing slit eyes (menacing neon slits!)
+	makeMonsterPart(model, "EyeL", isBoss and Vector3.new(2.2, 0.75, 0.4) or Vector3.new(0.95 * s, 0.35 * s, 0.25 * s), cfg.EyeColor, Enum.Material.Neon, Enum.PartType.Block)
+	makeMonsterPart(model, "EyeR", isBoss and Vector3.new(2.2, 0.75, 0.4) or Vector3.new(0.95 * s, 0.35 * s, 0.25 * s), cfg.EyeColor, Enum.Material.Neon, Enum.PartType.Block)
 
-	-- Crown & sky beacon for the Nibley Park Mega Slime Boss!
+	-- Jagged Fangs / Snarling Jaw
+	makeMonsterPart(model, "Jaw", isBoss and Vector3.new(5.2, 1.4, 1.0) or Vector3.new(2.1 * s, 0.55 * s, 0.4 * s), Color3.fromRGB(235, 225, 200), Enum.Material.Slate, Enum.PartType.Block)
+
+	-- Sweeping Dark Horns (2 sharp horns!)
+	makeMonsterPart(model, "HornL", isBoss and Vector3.new(1.5, 6.5, 1.5) or Vector3.new(0.55 * s, 2.2 * s, 0.55 * s), cfg.SpikeColor, Enum.Material.Metal, Enum.PartType.Block)
+	makeMonsterPart(model, "HornR", isBoss and Vector3.new(1.5, 6.5, 1.5) or Vector3.new(0.55 * s, 2.2 * s, 0.55 * s), cfg.SpikeColor, Enum.Material.Metal, Enum.PartType.Block)
+
+	-- Dorsal Back Spikes
+	makeMonsterPart(model, "Spine1", isBoss and Vector3.new(2.0, 5.2, 2.0) or Vector3.new(0.8 * s, 2.0 * s, 0.8 * s), cfg.SpikeColor, Enum.Material.Metal, Enum.PartType.Block)
+	makeMonsterPart(model, "Spine2", isBoss and Vector3.new(1.8, 4.4, 1.8) or Vector3.new(0.7 * s, 1.6 * s, 0.7 * s), cfg.SpikeColor, Enum.Material.Metal, Enum.PartType.Block)
+
 	if isBoss then
-		local crown = Instance.new("Part")
-		crown.Name = "Crown"
-		crown.Size = Vector3.new(size * 0.55, size * 0.26, size * 0.55)
-		crown.Color = Color3.fromRGB(255, 215, 40)
-		crown.Material = Enum.Material.Neon
-		crown.Anchored = true
-		crown.CanCollide = false
-		crown.Parent = model
+		-- Towering Boss extras: Molten glowing chest core, giant armored clawed arms & legs, storm pillar!
+		makeMonsterPart(model, "MagmaCore", Vector3.new(4.8, 5.4, 1.4), Color3.fromRGB(255, 55, 25), Enum.Material.Neon, Enum.PartType.Block)
+		makeMonsterPart(model, "ArmL", Vector3.new(3.4, 12.0, 3.4), cfg.ArmorColor, Enum.Material.CorrodedMetal, Enum.PartType.Block)
+		makeMonsterPart(model, "ArmR", Vector3.new(3.4, 12.0, 3.4), cfg.ArmorColor, Enum.Material.CorrodedMetal, Enum.PartType.Block)
+		makeMonsterPart(model, "ClawL", Vector3.new(3.8, 2.6, 4.4), Color3.fromRGB(255, 65, 30), Enum.Material.Neon, Enum.PartType.Block)
+		makeMonsterPart(model, "ClawR", Vector3.new(3.8, 2.6, 4.4), Color3.fromRGB(255, 65, 30), Enum.Material.Neon, Enum.PartType.Block)
+		makeMonsterPart(model, "LegL", Vector3.new(3.8, 9.0, 3.8), Color3.fromRGB(20, 20, 24), Enum.Material.Slate, Enum.PartType.Block)
+		makeMonsterPart(model, "LegR", Vector3.new(3.8, 9.0, 3.8), Color3.fromRGB(20, 20, 24), Enum.Material.Slate, Enum.PartType.Block)
 
-		local beacon = Instance.new("Part")
-		beacon.Name = "SkyBeacon"
-		beacon.Shape = Enum.PartType.Cylinder
-		beacon.Size = Vector3.new(260, 7, 7)
-		beacon.Color = Color3.fromRGB(255, 215, 65)
-		beacon.Material = Enum.Material.Neon
-		beacon.Transparency = 0.65
-		beacon.Anchored = true
-		beacon.CanCollide = false
-		beacon.CFrame = CFrame.new(x, y + 130, z) * CFrame.Angles(0, 0, math.rad(90))
-		beacon.Parent = model
+		-- Dramatic crimson boss beacon visible across Glendale!
+		local beacon = makeMonsterPart(model, "SkyBeacon", Vector3.new(270, 7, 7), Color3.fromRGB(255, 40, 35), Enum.Material.Neon, Enum.PartType.Cylinder, false, 0.65)
+		beacon.CFrame = CFrame.new(x, y + 135, z) * CFrame.Angles(0, 0, math.rad(90))
+	else
+		-- 4 Spider-like Armored Legs for creepy skittering prowl!
+		for i = 1, 4 do
+			makeMonsterPart(
+				model,
+				"Leg" .. tostring(i),
+				Vector3.new(0.75 * s, 3.0 * s, 0.75 * s),
+				Color3.fromRGB(22, 22, 28),
+				Enum.Material.Metal,
+				Enum.PartType.Block
+			)
+		end
 	end
 
 	local light = Instance.new("PointLight")
-	light.Color = color
-	light.Brightness = isBoss and 3.5 or 1.6
-	light.Range = isBoss and 48 or 16
+	light.Color = cfg.EyeColor
+	light.Brightness = isBoss and 3.8 or 1.4
+	light.Range = isBoss and 55 or 14
 	light.Parent = body
 
+	-- Dark menacing nameplate + crimson health bar
 	local bb = Instance.new("BillboardGui")
-	bb.Name = "SlimeBillboard"
-	bb.Size = UDim2.new(0, isBoss and 220 or 140, 0, isBoss and 56 or 40)
-	bb.StudsOffset = Vector3.new(0, size * 0.7 + 2.5, 0)
-	bb.MaxDistance = isBoss and 500 or 130
+	bb.Name = "MonsterBillboard"
+	bb.Size = UDim2.new(0, isBoss and 250 or 155, 0, isBoss and 58 or 42)
+	bb.StudsOffset = Vector3.new(0, isBoss and 15.5 or (3.6 * s + 2.5), 0)
+	bb.MaxDistance = isBoss and 520 or 130
 	bb.AlwaysOnTop = isBoss or false
 	bb.Parent = body
 
 	local title = Instance.new("TextLabel")
-	title.Size = UDim2.new(1, 0, 0, 20)
+	title.Size = UDim2.new(1, 0, 0, 22)
 	title.BackgroundTransparency = 1
-	title.Text = isBoss and ("👑 " .. name) or name
-	title.TextColor3 = isBoss and Color3.fromRGB(255, 230, 80) or Color3.fromRGB(255, 255, 255)
-	title.TextStrokeTransparency = 0.2
+	title.Text = isBoss and ("💀 " .. cfg.Name) or cfg.Name
+	title.TextColor3 = isBoss and Color3.fromRGB(255, 95, 75) or Color3.fromRGB(255, 220, 215)
+	title.TextStrokeTransparency = 0.1
 	title.Font = Enum.Font.FredokaOne
 	title.TextScaled = true
 	title.Parent = bb
 
 	local barBg = Instance.new("Frame")
 	barBg.Name = "BarBg"
-	barBg.Size = UDim2.new(0.9, 0, 0, isBoss and 14 or 10)
-	barBg.Position = UDim2.new(0.05, 0, 0, 23)
-	barBg.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
+	barBg.Size = UDim2.new(0.92, 0, 0, isBoss and 14 or 10)
+	barBg.Position = UDim2.new(0.04, 0, 0, 24)
+	barBg.BackgroundColor3 = Color3.fromRGB(16, 12, 18)
 	barBg.BorderSizePixel = 0
 	barBg.Parent = bb
 	local c1 = Instance.new("UICorner")
@@ -164,7 +219,7 @@ local function createSlimeModel(name, x, z, size, hp, reward, color, isBoss)
 	local fill = Instance.new("Frame")
 	fill.Name = "Fill"
 	fill.Size = UDim2.new(1, 0, 1, 0)
-	fill.BackgroundColor3 = isBoss and Color3.fromRGB(255, 85, 210) or color
+	fill.BackgroundColor3 = isBoss and Color3.fromRGB(255, 45, 45) or cfg.EyeColor
 	fill.BorderSizePixel = 0
 	fill.Parent = barBg
 	local c2 = Instance.new("UICorner")
@@ -172,85 +227,84 @@ local function createSlimeModel(name, x, z, size, hp, reward, color, isBoss)
 	c2.Parent = fill
 
 	model.PrimaryPart = body
-	model.Parent = slimesFolder
+	model.Parent = monstersFolder
 	return model
 end
 
-local function spawnRandomSlime()
-	local zCfg = SLIME_ZONES[math.random(1, #SLIME_ZONES)]
+local function spawnRandomMonster()
+	local zCfg = MONSTER_ZONES[math.random(1, #MONSTER_ZONES)]
 	local x = math.random(zCfg.MinX, zCfg.MaxX)
 	local z = math.random(zCfg.MinZ, zCfg.MaxZ)
-	-- Keep Brand Blvd HQ Plaza safe and clear
-	if math.abs(x) < 145 and z > -65 and z < 165 then
+	-- Keep Brand Blvd HQ Plaza safe!
+	if math.abs(x) < 150 and z > -70 and z < 170 then
 		x = 460
 		z = -70
 	end
-	createSlimeModel(zCfg.Name, x, z, zCfg.Size, zCfg.HP, zCfg.Reward, zCfg.Color, false)
+	createMonsterModel(zCfg, x, z, false)
 end
 
-local function damageSlime(slimeModel, player, damage, hitPos)
-	if not slimeModel or not slimeModel.Parent or slimeModel.Parent ~= slimesFolder then return end
-	if slimeModel:GetAttribute("Popped") then return end
+local function damageMonster(monsterModel, player, damage, hitPos)
+	if not monsterModel or not monsterModel.Parent or monsterModel.Parent ~= monstersFolder then return end
+	if monsterModel:GetAttribute("Defeated") then return end
 
-	local body = slimeModel.PrimaryPart
+	local body = monsterModel.PrimaryPart
 	if not body then return end
 
-	local hp = (slimeModel:GetAttribute("Health") or 0) - damage
-	slimeModel:SetAttribute("Health", hp)
-	updateSlimeBar(slimeModel)
+	local hp = (monsterModel:GetAttribute("Health") or 0) - damage
+	monsterModel:SetAttribute("Health", hp)
+	updateMonsterBar(monsterModel)
 
-	local isBoss = slimeModel:GetAttribute("IsBoss") == true
+	local isBoss = monsterModel:GetAttribute("IsBoss") == true
 	if isBoss and player then
 		bossContributors[player] = (bossContributors[player] or 0) + damage
 	end
 
-	local color = slimeModel:GetAttribute("SlimeColor") or Color3.fromRGB(100, 255, 180)
+	local eyeColor = monsterModel:GetAttribute("EyeColor") or Color3.fromRGB(255, 65, 45)
 	VisualFX:FireAllClients("MineSparks", {
 		Position = hitPos or body.Position,
-		Color = color,
+		Color = eyeColor,
 	})
 
 	if hp <= 0 then
-		slimeModel:SetAttribute("Popped", true)
+		monsterModel:SetAttribute("Defeated", true)
 		local pos = body.Position
-		local reward = slimeModel:GetAttribute("Reward") or 50
+		local reward = monsterModel:GetAttribute("Reward") or 60
 
 		if isBoss then
-			-- Every player who helped pop the Boss shares a big celebration reward!
 			for contributor, _ in pairs(bossContributors) do
 				if contributor and contributor.Parent == Players then
-					PlayerState.AddCredits(contributor, reward, pos, "NIBLEY BOSS POPPED!")
+					PlayerState.AddCredits(contributor, reward, pos, "DREAD TITAN BANISHED!")
 					PlayerState.RecordSlime(contributor)
 				end
 			end
 			if player and not bossContributors[player] then
-				PlayerState.AddCredits(player, reward, pos, "NIBLEY BOSS POPPED!")
+				PlayerState.AddCredits(player, reward, pos, "DREAD TITAN BANISHED!")
 			end
 			bossContributors = {}
 			activeBoss = nil
 			BossAlert:FireAllClients("Defeated", { Winner = player and player.Name or "Glendale Team" })
-			VisualFX:FireAllClients("MeteorBurst", { Position = pos, Color = Color3.fromRGB(255, 220, 60), Size = 24 })
+			VisualFX:FireAllClients("MeteorBurst", { Position = pos, Color = Color3.fromRGB(255, 95, 35), Size = 28 })
 		else
 			if player then
-				PlayerState.AddCredits(player, reward, pos, "Slime Popped!")
+				PlayerState.AddCredits(player, reward, pos, "Monster Banished!")
 				PlayerState.RecordSlime(player)
 			end
-			VisualFX:FireAllClients("MeteorBurst", { Position = pos, Color = color, Size = body.Size.X * 1.1 })
+			VisualFX:FireAllClients("MeteorBurst", { Position = pos, Color = eyeColor, Size = 10 })
 		end
 
-		slimeModel:Destroy()
+		monsterModel:Destroy()
 	end
 end
 
-CombatBridge.DamageSlime = damageSlime
+CombatBridge.DamageSlime = damageMonster
 
--- Playful plasma bubble projectile simulation (server-authoritative, smooth visual sent to clients)
+-- Playful plasma bubble/star projectile simulation (server-authoritative)
 local function fireProjectile(player, origin, dir, cfg)
 	if dir.Magnitude < 0.001 then return end
 	dir = dir.Unit
 
-	local speed = cfg.Speed or 160
-	local maxDist = cfg.MaxDist or 180
+	local speed = cfg.Speed or 165
+	local maxDist = cfg.MaxDist or 190
 	local damage = cfg.Damage or 30
 	local splash = cfg.SplashRadius or 0
 	local color = cfg.Color or Color3.fromRGB(70, 225, 255)
@@ -262,14 +316,15 @@ local function fireProjectile(player, origin, dir, cfg)
 	if player.Character then table.insert(ignore, player.Character) end
 	local profile = PlayerState.Get(player)
 	if profile and profile.ActiveVehicle then table.insert(ignore, profile.ActiveVehicle) end
+	local dogsFolder = workspace:FindFirstChild("NeighborhoodDogs")
+	if dogsFolder then table.insert(ignore, dogsFolder) end
 	rayParams.FilterDescendantsInstances = ignore
 
 	local result = workspace:Raycast(origin, dir * maxDist, rayParams)
 	local endPos = result and result.Position or (origin + dir * maxDist)
 	local travelDist = (endPos - origin).Magnitude
-	local travelTime = math.clamp(travelDist / speed, 0.04, 1.1)
+	local travelTime = math.clamp(travelDist / speed, 0.04, 1.0)
 
-	-- Tell all clients to draw the bright bouncy plasma bubble flying across the sky!
 	VisualFX:FireAllClients("BubbleShot", {
 		From = origin,
 		To = endPos,
@@ -282,24 +337,23 @@ local function fireProjectile(player, origin, dir, cfg)
 		local hitTarget = result and result.Instance
 		local hitSomething = false
 
-		-- Direct hit check on Space Slime
 		if hitTarget then
 			local model = hitTarget:FindFirstAncestorOfClass("Model")
-			if model and model.Parent == slimesFolder then
-				damageSlime(model, player, damage, endPos)
+			if model and model.Parent == monstersFolder then
+				damageMonster(model, player, damage, endPos)
 				hitSomething = true
 			elseif model and model.Parent == workspace:FindFirstChild("Meteors") then
 				if CombatBridge.DamageMeteor then
-					CombatBridge.DamageMeteor(model, player, math.floor(damage * 0.5), endPos)
+					CombatBridge.DamageMeteor(model, player, math.floor(damage * 0.45), endPos)
 				end
 				hitSomething = true
 			elseif model and Players:GetPlayerFromCharacter(model) then
-				-- Playful non-violent friend bounce! Zero damage, just a happy hop + sparkles!
+				-- Playful non-violent friend bounce (zero damage!)
 				local otherPlr = Players:GetPlayerFromCharacter(model)
 				if otherPlr and otherPlr ~= player then
 					local hrp = model:FindFirstChild("HumanoidRootPart")
 					if hrp then
-						hrp.AssemblyLinearVelocity = hrp.AssemblyLinearVelocity + Vector3.new(0, 42, 0)
+						hrp.AssemblyLinearVelocity = hrp.AssemblyLinearVelocity + Vector3.new(0, 40, 0)
 					end
 					VisualFX:FireAllClients("MeteorBurst", { Position = endPos, Color = color, Size = 5 })
 					hitSomething = true
@@ -307,13 +361,12 @@ local function fireProjectile(player, origin, dir, cfg)
 			end
 		end
 
-		-- Generous aim-assist / splash check for slimes near the bubble impact!
-		local checkRadius = math.max(splash, 5.5)
-		for _, slime in ipairs(slimesFolder:GetChildren()) do
-			local body = slime.PrimaryPart
-			if body and (body.Position - endPos).Magnitude <= (checkRadius + body.Size.X * 0.5) then
+		local checkRadius = math.max(splash, 6.0)
+		for _, mob in ipairs(monstersFolder:GetChildren()) do
+			local body = mob.PrimaryPart
+			if body and (body.Position - endPos).Magnitude <= (checkRadius + body.Size.X * 0.55) then
 				if not hitSomething or splash > 0 then
-					damageSlime(slime, player, splash > 0 and damage or math.floor(damage * 0.85), body.Position)
+					damageMonster(mob, player, splash > 0 and damage or math.floor(damage * 0.85), body.Position)
 					hitSomething = true
 				end
 			end
@@ -327,9 +380,7 @@ end
 
 CombatBridge.FireProjectile = fireProjectile
 
--- Cooldown for on-foot Blaster
 local lastShotTime = {}
-
 FireBlaster.OnServerEvent:Connect(function(player, aimPos)
 	if typeof(aimPos) ~= "Vector3" then return end
 	local profile = PlayerState.Get(player)
@@ -347,7 +398,7 @@ FireBlaster.OnServerEvent:Connect(function(player, aimPos)
 	if not hrp then return end
 
 	local origin = hrp.Position + Vector3.new(0, 1.5, 0)
-	local baseDir = (aimPos - origin)
+	local baseDir = aimPos - origin
 	if baseDir.Magnitude < 1 then
 		baseDir = hrp.CFrame.LookVector
 	else
@@ -358,7 +409,7 @@ FireBlaster.OnServerEvent:Connect(function(player, aimPos)
 	for i = 1, count do
 		local spreadAngle = 0
 		if count > 1 then
-			spreadAngle = math.rad((i - (count + 1) / 2) * 8)
+			spreadAngle = math.rad((i - (count + 1) / 2) * 7.5)
 		end
 		local shotDir = (CFrame.lookAt(Vector3.zero, baseDir) * CFrame.Angles(0, spreadAngle, 0)).LookVector
 		fireProjectile(player, origin + shotDir * 2.5, shotDir, {
@@ -366,102 +417,177 @@ FireBlaster.OnServerEvent:Connect(function(player, aimPos)
 			Speed = cfg.Speed,
 			SplashRadius = cfg.SplashRadius,
 			Color = cfg.Color,
-			Radius = cfg.Id == 4 and 2.2 or 1.3,
+			Radius = cfg.Style >= 4 and 2.1 or 1.35,
 		})
 	end
 end)
 
--- Animate slimes hopping cheerfully & looking at nearby players!
+-- Creepy skittering & stomping monster animation loop (anchored CFrame = zero physics lag!)
 local elapsed = 0
 RunService.Heartbeat:Connect(function(dt)
 	elapsed += dt
-	for _, slime in ipairs(slimesFolder:GetChildren()) do
-		local body = slime.PrimaryPart
-		if body and not slime:GetAttribute("Popped") then
-			local bx = slime:GetAttribute("BaseX") or 0
-			local bz = slime:GetAttribute("BaseZ") or 0
-			local phase = slime:GetAttribute("Phase") or 0
-			local isBoss = slime:GetAttribute("IsBoss") == true
-			local size = body.Size.X
+	for _, mob in ipairs(monstersFolder:GetChildren()) do
+		local body = mob.PrimaryPart
+		if body and not mob:GetAttribute("Defeated") then
+			local bx = mob:GetAttribute("BaseX") or 0
+			local bz = mob:GetAttribute("BaseZ") or 0
+			local phase = mob:GetAttribute("Phase") or 0
+			local s = mob:GetAttribute("Scale") or 1
+			local isBoss = mob:GetAttribute("IsBoss") == true
 
-			local wanderR = isBoss and 22 or 14
-			local spd = isBoss and 0.65 or 1.15
+			local wanderR = isBoss and 26 or 18
+			local spd = isBoss and 0.55 or 1.15
 			local x = bx + math.sin(elapsed * spd + phase) * wanderR
-			local z = bz + math.cos(elapsed * spd * 0.85 + phase) * wanderR
+			local z = bz + math.cos(elapsed * spd * 0.82 + phase) * wanderR
 			local groundY = GameConfig.GetGroundY(x, z)
-			local hop = math.abs(math.sin(elapsed * (isBoss and 2.5 or 4.2) + phase)) * (isBoss and 8 or 4.5)
-			local y = groundY + size * 0.45 + hop
 
-			-- Face direction of motion
 			local dx = math.cos(elapsed * spd + phase)
-			local dz = -math.sin(elapsed * spd * 0.85 + phase)
-			local lookCF = CFrame.lookAt(Vector3.new(x, y, z), Vector3.new(x + dx, y, z + dz))
-			body.CFrame = lookCF
+			local dz = -math.sin(elapsed * spd * 0.82 + phase)
 
-			-- Position eyes & optional boss crown relative to body
-			local eyeL = slime:FindFirstChild("EyeL")
-			local eyeR = slime:FindFirstChild("EyeR")
-			local pupL = slime:FindFirstChild("PupilL")
-			local pupR = slime:FindFirstChild("PupilR")
-			if eyeL and eyeR and pupL and pupR then
-				eyeL.CFrame = lookCF * CFrame.new(-size * 0.19, size * 0.12, -size * 0.41)
-				eyeR.CFrame = lookCF * CFrame.new(size * 0.19, size * 0.12, -size * 0.41)
-				pupL.CFrame = lookCF * CFrame.new(-size * 0.19, size * 0.12, -size * 0.50)
-				pupR.CFrame = lookCF * CFrame.new(size * 0.19, size * 0.12, -size * 0.50)
-			end
-			local crown = slime:FindFirstChild("Crown")
-			if crown then
-				crown.CFrame = lookCF * CFrame.new(0, size * 0.54, 0) * CFrame.Angles(0, elapsed * 1.5, 0)
-			end
-			local beacon = slime:FindFirstChild("SkyBeacon")
-			if beacon then
-				beacon.CFrame = CFrame.new(x, groundY + 130, z) * CFrame.Angles(0, 0, math.rad(90))
+			if isBoss then
+				-- Heavy menacing stomp!
+				local stomp = math.abs(math.sin(elapsed * 2.6)) * 1.6
+				local lean = math.sin(elapsed * 2.6) * math.rad(5)
+				local pos = Vector3.new(x, groundY + 12.0 + stomp, z)
+				local cf = CFrame.lookAt(pos, pos + Vector3.new(dx, 0, dz)) * CFrame.Angles(0, 0, lean)
+				body.CFrame = cf
+
+				local head = mob:FindFirstChild("Head")
+				if head then head.CFrame = cf * CFrame.new(0, 9.2, -1.0) end
+				local eyeL = mob:FindFirstChild("EyeL")
+				local eyeR = mob:FindFirstChild("EyeR")
+				if eyeL and eyeR then
+					eyeL.CFrame = cf * CFrame.new(-1.8, 9.8, -4.5) * CFrame.Angles(0, 0, math.rad(-14))
+					eyeR.CFrame = cf * CFrame.new( 1.8, 9.8, -4.5) * CFrame.Angles(0, 0, math.rad( 14))
+				end
+				local jaw = mob:FindFirstChild("Jaw")
+				if jaw then jaw.CFrame = cf * CFrame.new(0, 7.2, -4.3) end
+				local hornL = mob:FindFirstChild("HornL")
+				local hornR = mob:FindFirstChild("HornR")
+				if hornL and hornR then
+					hornL.CFrame = cf * CFrame.new(-3.8, 13.5, -1.2) * CFrame.Angles(math.rad(-20), 0, math.rad(28))
+					hornR.CFrame = cf * CFrame.new( 3.8, 13.5, -1.2) * CFrame.Angles(math.rad(-20), 0, math.rad(-28))
+				end
+				local sp1 = mob:FindFirstChild("Spine1")
+				local sp2 = mob:FindFirstChild("Spine2")
+				if sp1 and sp2 then
+					sp1.CFrame = cf * CFrame.new(0, 5.5, 4.6) * CFrame.Angles(math.rad(-35), 0, 0)
+					sp2.CFrame = cf * CFrame.new(0, 0.5, 4.8) * CFrame.Angles(math.rad(-45), 0, 0)
+				end
+				local core = mob:FindFirstChild("MagmaCore")
+				if core then core.CFrame = cf * CFrame.new(0, 1.0, -4.2) end
+
+				local swing = math.sin(elapsed * 2.6) * math.rad(26)
+				local armL = mob:FindFirstChild("ArmL")
+				local armR = mob:FindFirstChild("ArmR")
+				local clawL = mob:FindFirstChild("ClawL")
+				local clawR = mob:FindFirstChild("ClawR")
+				if armL and armR and clawL and clawR then
+					local aLCF = cf * CFrame.new(-7.4, 2.0, -0.5) * CFrame.Angles(swing, 0, math.rad(12))
+					local aRCF = cf * CFrame.new( 7.4, 2.0, -0.5) * CFrame.Angles(-swing, 0, math.rad(-12))
+					armL.CFrame = aLCF
+					armR.CFrame = aRCF
+					clawL.CFrame = aLCF * CFrame.new(0, -6.4, -0.8)
+					clawR.CFrame = aRCF * CFrame.new(0, -6.4, -0.8)
+				end
+				local legL = mob:FindFirstChild("LegL")
+				local legR = mob:FindFirstChild("LegR")
+				if legL and legR then
+					legL.CFrame = cf * CFrame.new(-3.2, -8.5, 0) * CFrame.Angles(-swing * 0.7, 0, 0)
+					legR.CFrame = cf * CFrame.new( 3.2, -8.5, 0) * CFrame.Angles( swing * 0.7, 0, 0)
+				end
+				local beacon = mob:FindFirstChild("SkyBeacon")
+				if beacon then
+					beacon.CFrame = CFrame.new(x, groundY + 135, z) * CFrame.Angles(0, 0, math.rad(90))
+				end
+			else
+				-- Skittering dark Crater Monster!
+				local skitter = math.sin(elapsed * 8.5 + phase)
+				local bob = math.abs(skitter) * (0.45 * s)
+				local pos = Vector3.new(x, groundY + 2.6 * s + bob, z)
+				local cf = CFrame.lookAt(pos, pos + Vector3.new(dx, 0, dz)) * CFrame.Angles(0, 0, skitter * math.rad(6))
+				body.CFrame = cf
+
+				local head = mob:FindFirstChild("Head")
+				if head then head.CFrame = cf * CFrame.new(0, 0.55 * s, -3.2 * s) end
+				local eyeL = mob:FindFirstChild("EyeL")
+				local eyeR = mob:FindFirstChild("EyeR")
+				if eyeL and eyeR then
+					eyeL.CFrame = cf * CFrame.new(-0.85 * s, 0.9 * s, -4.7 * s) * CFrame.Angles(0, 0, math.rad(-16))
+					eyeR.CFrame = cf * CFrame.new( 0.85 * s, 0.9 * s, -4.7 * s) * CFrame.Angles(0, 0, math.rad( 16))
+				end
+				local jaw = mob:FindFirstChild("Jaw")
+				if jaw then jaw.CFrame = cf * CFrame.new(0, -0.2 * s, -4.65 * s) end
+				local hornL = mob:FindFirstChild("HornL")
+				local hornR = mob:FindFirstChild("HornR")
+				if hornL and hornR then
+					hornL.CFrame = cf * CFrame.new(-1.4 * s, 2.2 * s, -3.0 * s) * CFrame.Angles(math.rad(-25), 0, math.rad(30))
+					hornR.CFrame = cf * CFrame.new( 1.4 * s, 2.2 * s, -3.0 * s) * CFrame.Angles(math.rad(-25), 0, math.rad(-30))
+				end
+				local sp1 = mob:FindFirstChild("Spine1")
+				local sp2 = mob:FindFirstChild("Spine2")
+				if sp1 and sp2 then
+					sp1.CFrame = cf * CFrame.new(0, 1.9 * s, -0.4 * s) * CFrame.Angles(math.rad(-22), 0, 0)
+					sp2.CFrame = cf * CFrame.new(0, 1.7 * s,  1.6 * s) * CFrame.Angles(math.rad(-32), 0, 0)
+				end
+
+				-- 4 Spider-like clawed legs skittering!
+				local legOffsets = {
+					{ -2.4 * s, -1.1 * s, -1.6 * s,  1 },
+					{  2.4 * s, -1.1 * s, -1.6 * s, -1 },
+					{ -2.4 * s, -1.1 * s,  1.6 * s, -1 },
+					{  2.4 * s, -1.1 * s,  1.6 * s,  1 },
+				}
+				for i, lo in ipairs(legOffsets) do
+					local leg = mob:FindFirstChild("Leg" .. tostring(i))
+					if leg then
+						local sideSign = lo[1] < 0 and 1 or -1
+						leg.CFrame = cf * CFrame.new(lo[1], lo[2], lo[3])
+							* CFrame.Angles(skitter * lo[4] * math.rad(28), 0, sideSign * math.rad(24))
+					end
+				end
 			end
 		end
 	end
 end)
 
--- Maintain lively Space Slime population
-for _ = 1, GameConfig.MaxActiveSlimes do
-	spawnRandomSlime()
+-- Initial Monster population
+for _ = 1, GameConfig.MaxActiveMonsters do
+	spawnRandomMonster()
 end
 
 task.spawn(function()
 	while true do
-		task.wait(4)
+		task.wait(4.5)
 		local count = 0
-		for _, s in ipairs(slimesFolder:GetChildren()) do
-			if not s:GetAttribute("IsBoss") then
-				count += 1
-			end
+		for _, m in ipairs(monstersFolder:GetChildren()) do
+			if not m:GetAttribute("IsBoss") then count += 1 end
 		end
-		if count < GameConfig.MaxActiveSlimes then
-			spawnRandomSlime()
+		if count < GameConfig.MaxActiveMonsters then
+			spawnRandomMonster()
 		end
 	end
 end)
 
--- Periodic Nibley Park Multiplayer Boss Event!
+-- Periodic Nibley Park Boss Event: THE OBSIDIAN DREAD TITAN!
 task.spawn(function()
-	task.wait(35) -- First boss arrives quickly so your son gets to see it right away!
+	task.wait(35)
 	while true do
 		if not activeBoss or not activeBoss.Parent then
 			bossContributors = {}
-			-- Spawn right on Nibley Park's central green lawn (X=475, Z=-75)
 			local playerCount = math.max(1, #Players:GetPlayers())
-			local bossHP = 1200 + (playerCount - 1) * 500
-			activeBoss = createSlimeModel(
-				"NIBLEY PARK MEGA SLIME KING",
-				475,
-				-75,
-				17,
-				bossHP,
-				550,
-				Color3.fromRGB(255, 75, 215),
-				true
-			)
+			local bossHP = 2200 + (playerCount - 1) * 900
+			activeBoss = createMonsterModel({
+				Name = "OBSIDIAN DREAD TITAN",
+				HP = bossHP,
+				Reward = 1400,
+				ArmorColor = Color3.fromRGB(22, 18, 26),
+				SpikeColor = Color3.fromRGB(95, 24, 24),
+				EyeColor = Color3.fromRGB(255, 40, 30),
+			}, 475, -75, true)
+
 			BossAlert:FireAllClients("Spawned", {
-				Name = "NIBLEY PARK MEGA SLIME KING",
+				Name = "OBSIDIAN DREAD TITAN",
 				HP = bossHP,
 				MaxHP = bossHP,
 				Location = "Nibley Park (East)",

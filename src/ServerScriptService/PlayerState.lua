@@ -11,9 +11,10 @@ function PlayerState.InitProfile(player, saved)
 	local profile = {
 		Credits = GameConfig.StartingCredits,
 		MeteorsMined = 0,
-		SlimesPopped = 0,
+		MonstersDefeated = 0,
 		DrillLevel = 1,
 		BlasterLevel = 1,
+		LeashLevel = 1,
 		EquippedVehicle = 0, -- 0 = none owned yet
 		OwnedVehicles = {},  -- [id] = true
 		ActiveVehicle = nil, -- Model in Workspace
@@ -22,12 +23,15 @@ function PlayerState.InitProfile(player, saved)
 	if type(saved) == "table" then
 		if type(saved.Credits) == "number" then profile.Credits = math.max(0, math.floor(saved.Credits)) end
 		if type(saved.MeteorsMined) == "number" then profile.MeteorsMined = math.max(0, math.floor(saved.MeteorsMined)) end
-		if type(saved.SlimesPopped) == "number" then profile.SlimesPopped = math.max(0, math.floor(saved.SlimesPopped)) end
+		if type(saved.MonstersDefeated) == "number" then profile.MonstersDefeated = math.max(0, math.floor(saved.MonstersDefeated)) end
 		if type(saved.DrillLevel) == "number" then
 			profile.DrillLevel = math.clamp(math.floor(saved.DrillLevel), 1, #GameConfig.Drills)
 		end
 		if type(saved.BlasterLevel) == "number" then
 			profile.BlasterLevel = math.clamp(math.floor(saved.BlasterLevel), 1, #GameConfig.Blasters)
+		end
+		if type(saved.LeashLevel) == "number" then
+			profile.LeashLevel = math.clamp(math.floor(saved.LeashLevel), 1, #GameConfig.Leashes)
 		end
 		if type(saved.OwnedVehicles) == "table" then
 			for _, id in ipairs(saved.OwnedVehicles) do
@@ -42,6 +46,7 @@ function PlayerState.InitProfile(player, saved)
 	end
 
 	profiles[player] = profile
+	player:SetAttribute("WalkingDogs", 0)
 	PlayerState.SyncAttributes(player)
 	return profile
 end
@@ -70,9 +75,10 @@ function PlayerState.Serialize(player)
 	return {
 		Credits = p.Credits,
 		MeteorsMined = p.MeteorsMined,
-		SlimesPopped = p.SlimesPopped,
+		MonstersDefeated = p.MonstersDefeated,
 		DrillLevel = p.DrillLevel,
 		BlasterLevel = p.BlasterLevel,
+		LeashLevel = p.LeashLevel,
 		EquippedVehicle = p.EquippedVehicle,
 		OwnedVehicles = ownedList,
 	}
@@ -84,9 +90,10 @@ function PlayerState.SyncAttributes(player)
 
 	player:SetAttribute("DrillLevel", p.DrillLevel)
 	player:SetAttribute("BlasterLevel", p.BlasterLevel)
+	player:SetAttribute("LeashLevel", p.LeashLevel)
 	player:SetAttribute("EquippedVehicle", p.EquippedVehicle)
 
-	local ownedStr = ""
+	local ownedStr = ","
 	for id = 1, #GameConfig.Vehicles do
 		if p.OwnedVehicles[id] then
 			ownedStr = ownedStr .. tostring(id) .. ","
@@ -130,7 +137,7 @@ end
 function PlayerState.RecordSlime(player)
 	local p = profiles[player]
 	if not p then return end
-	p.SlimesPopped += 1
+	p.MonstersDefeated += 1
 end
 
 return PlayerState

@@ -1,6 +1,5 @@
--- ToolManager.lua (ServerScriptService/ToolManager)
--- Gives each player their glowing Astro Drill (Slot 1) and playful Star-Pop Blaster (Slot 2),
--- and upgrades their look automatically when purchased in the Shop.
+-- ToolManager.server.lua (ServerScriptService/ToolManager)
+-- Builds evolving lightweight 3D visuals for all 20 Drills & 20 Playful Blasters!
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23,9 +22,7 @@ local function makeToolPart(name, size, color, material, shape, parent, cf)
 	p.Size = size
 	p.Color = color
 	p.Material = material or Enum.Material.SmoothPlastic
-	if shape then
-		p.Shape = shape
-	end
+	if shape then p.Shape = shape end
 	p.CanCollide = false
 	p.Massless = true
 	p.TopSurface = Enum.SurfaceType.Smooth
@@ -37,6 +34,7 @@ end
 
 local function buildDrillTool(level)
 	local cfg = GameConfig.Drills[level] or GameConfig.Drills[1]
+	local style = cfg.Style or 1
 	local tool = Instance.new("Tool")
 	tool.Name = cfg.Name
 	tool.CanBeDropped = false
@@ -46,42 +44,54 @@ local function buildDrillTool(level)
 
 	local handle = makeToolPart(
 		"Handle",
-		Vector3.new(0.45, 2.4, 0.45),
-		Color3.fromRGB(70, 76, 90),
+		Vector3.new(0.45, 2.5, 0.45),
+		style >= 4 and Color3.fromRGB(36, 40, 56) or Color3.fromRGB(72, 78, 92),
 		Enum.Material.Metal,
 		Enum.PartType.Block,
 		tool,
 		CFrame.new(0, 0, 0)
 	)
 
-	-- Glowing drill head / pickaxe crosspiece
-	local head = makeToolPart(
-		"DrillHead",
-		Vector3.new(0.75 + level * 0.12, 0.75 + level * 0.12, 2.2 + level * 0.25),
-		cfg.Color,
-		Enum.Material.Neon,
-		Enum.PartType.Block,
-		tool,
-		handle.CFrame * CFrame.new(0, 1.15, 0)
-	)
-	weld(handle, head)
-
-	-- Crystal mining tip cones/blocks
-	local tipFront = makeToolPart(
-		"TipFront",
-		Vector3.new(0.45, 0.45, 0.85),
-		Color3.fromRGB(255, 255, 255),
-		Enum.Material.Neon,
-		Enum.PartType.Block,
-		tool,
-		head.CFrame * CFrame.new(0, 0, -(1.2 + level * 0.12))
-	)
-	weld(handle, tipFront)
+	-- 5 evolving visual silhouettes across 20 tiers (stays lightweight at 4-6 parts!)
+	local head
+	if style == 1 then
+		-- Classic glowing crystal pickaxe
+		head = makeToolPart("Head", Vector3.new(0.65, 0.65, 2.3), cfg.Color, Enum.Material.Neon, Enum.PartType.Block, tool, handle.CFrame * CFrame.new(0, 1.2, 0))
+		weld(handle, head)
+	elseif style == 2 then
+		-- Rotary Auger Drill
+		head = makeToolPart("AugerBody", Vector3.new(1.0, 1.0, 1.6), Color3.fromRGB(52, 58, 70), Enum.Material.Metal, Enum.PartType.Block, tool, handle.CFrame * CFrame.new(0, 1.15, -0.4))
+		weld(handle, head)
+		local bit = makeToolPart("DrillBit", Vector3.new(1.5, 0.75, 0.75), cfg.Color, Enum.Material.Neon, Enum.PartType.Cylinder, tool, head.CFrame * CFrame.new(0, 0, -1.4) * CFrame.Angles(0, math.rad(90), 0))
+		weld(handle, bit)
+	elseif style == 3 then
+		-- Twin-Piston Jackhammer
+		head = makeToolPart("HammerCore", Vector3.new(1.25, 0.9, 2.4), cfg.Color, Enum.Material.Neon, Enum.PartType.Block, tool, handle.CFrame * CFrame.new(0, 1.25, -0.2))
+		weld(handle, head)
+		for _, side in ipairs({ -0.65, 0.65 }) do
+			local pod = makeToolPart("Piston", Vector3.new(0.4, 0.4, 2.8), Color3.fromRGB(235, 240, 250), Enum.Material.Metal, Enum.PartType.Block, tool, head.CFrame * CFrame.new(side, 0, -0.25))
+			weld(handle, pod)
+		end
+	elseif style == 4 then
+		-- Thermal Saw-Lance
+		head = makeToolPart("SawHub", Vector3.new(0.35, 2.1, 2.1), cfg.Color, Enum.Material.Neon, Enum.PartType.Cylinder, tool, handle.CFrame * CFrame.new(0, 1.5, -0.5))
+		weld(handle, head)
+		local guard = makeToolPart("SawGuard", Vector3.new(0.6, 0.7, 1.6), Color3.fromRGB(45, 48, 60), Enum.Material.Metal, Enum.PartType.Block, tool, handle.CFrame * CFrame.new(0, 1.1, 0.2))
+		weld(handle, guard)
+	else
+		-- Cosmic Core Spire (Tiers 17-20)
+		head = makeToolPart("CosmicOrb", Vector3.new(1.3, 1.3, 1.3), cfg.Color, Enum.Material.Neon, Enum.PartType.Ball, tool, handle.CFrame * CFrame.new(0, 1.5, 0))
+		weld(handle, head)
+		local blade = makeToolPart("StarBlade", Vector3.new(0.45, 0.45, 3.6), Color3.fromRGB(255, 255, 255), Enum.Material.Neon, Enum.PartType.Block, tool, head.CFrame)
+		weld(handle, blade)
+		local wing = makeToolPart("StarRing", Vector3.new(2.2, 0.35, 0.45), cfg.Color, Enum.Material.Neon, Enum.PartType.Block, tool, head.CFrame)
+		weld(handle, wing)
+	end
 
 	local light = Instance.new("PointLight")
 	light.Color = cfg.Color
 	light.Range = 9
-	light.Brightness = 1.6
+	light.Brightness = 1.5
 	light.Parent = head
 
 	tool.GripPos = Vector3.new(0, -0.7, 0)
@@ -90,6 +100,7 @@ end
 
 local function buildBlasterTool(level)
 	local cfg = GameConfig.Blasters[level] or GameConfig.Blasters[1]
+	local style = cfg.Style or 1
 	local tool = Instance.new("Tool")
 	tool.Name = cfg.Name
 	tool.CanBeDropped = false
@@ -97,7 +108,7 @@ local function buildBlasterTool(level)
 	tool:SetAttribute("ToolKind", "Blaster")
 	tool:SetAttribute("Level", level)
 
-	-- Bright, playful toy/sci-fi bubble blaster silhouette (non-realistic!)
+	-- Bright playful sci-fi bubble/star blaster silhouette (zero realistic gun parts!)
 	local handle = makeToolPart(
 		"Handle",
 		Vector3.new(0.42, 1.1, 0.5),
@@ -108,10 +119,11 @@ local function buildBlasterTool(level)
 		CFrame.new(0, 0, 0)
 	)
 
+	local bodyLen = 1.8 + style * 0.28
 	local body = makeToolPart(
 		"BlasterBody",
-		Vector3.new(0.85, 0.85, 1.9 + level * 0.18),
-		Color3.fromRGB(245, 248, 255),
+		Vector3.new(0.85 + style * 0.08, 0.85 + style * 0.06, bodyLen),
+		style >= 4 and Color3.fromRGB(45, 52, 78) or Color3.fromRGB(245, 248, 255),
 		Enum.Material.SmoothPlastic,
 		Enum.PartType.Block,
 		tool,
@@ -122,7 +134,7 @@ local function buildBlasterTool(level)
 	-- Glowing bubble-orb energy tank on top
 	local tank = makeToolPart(
 		"BubbleTank",
-		Vector3.new(0.95, 0.95, 0.95),
+		Vector3.new(0.95 + style * 0.08, 0.95 + style * 0.08, 0.95 + style * 0.08),
 		cfg.Color,
 		Enum.Material.Neon,
 		Enum.PartType.Ball,
@@ -131,17 +143,32 @@ local function buildBlasterTool(level)
 	)
 	weld(handle, tank)
 
-	-- Wide glowing bubble ring nozzle at the front
-	local nozzle = makeToolPart(
-		"Muzzle",
-		Vector3.new(0.8, 0.8, 0.55),
-		cfg.Color,
-		Enum.Material.Neon,
-		Enum.PartType.Cylinder,
-		tool,
-		body.CFrame * CFrame.new(0, 0, -(1.1 + level * 0.09)) * CFrame.Angles(0, math.rad(90), 0)
-	)
-	weld(handle, nozzle)
+	-- Front bubble/star emitter rings (twin barrels on higher styles!)
+	if style >= 3 then
+		for _, side in ipairs({ -0.45, 0.45 }) do
+			local nozzle = makeToolPart(
+				"Muzzle",
+				Vector3.new(0.65, 0.65, 0.65),
+				cfg.Color,
+				Enum.Material.Neon,
+				Enum.PartType.Cylinder,
+				tool,
+				body.CFrame * CFrame.new(side, 0, -(bodyLen * 0.55)) * CFrame.Angles(0, math.rad(90), 0)
+			)
+			weld(handle, nozzle)
+		end
+	else
+		local nozzle = makeToolPart(
+			"Muzzle",
+			Vector3.new(0.85, 0.85, 0.55),
+			cfg.Color,
+			Enum.Material.Neon,
+			Enum.PartType.Cylinder,
+			tool,
+			body.CFrame * CFrame.new(0, 0, -(bodyLen * 0.55)) * CFrame.Angles(0, math.rad(90), 0)
+		)
+		weld(handle, nozzle)
+	end
 
 	local light = Instance.new("PointLight")
 	light.Color = cfg.Color
@@ -178,11 +205,8 @@ local function refreshPlayerTools(player)
 	clearOld(backpack)
 	clearOld(char)
 
-	local drill = buildDrillTool(profile.DrillLevel)
-	drill.Parent = backpack
-
-	local blaster = buildBlasterTool(profile.BlasterLevel)
-	blaster.Parent = backpack
+	buildDrillTool(profile.DrillLevel).Parent = backpack
+	buildBlasterTool(profile.BlasterLevel).Parent = backpack
 end
 
 local function hookPlayer(player)
