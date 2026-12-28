@@ -415,6 +415,7 @@ local function damageMonster(monsterModel, player, damage, hitPos)
 	fireNearbyFX(fxPos, 240, "MineSparks", {
 		Position = fxPos,
 		Color = eyeColor,
+		Sfx = "MonsterHit",
 	})
 
 	if hp <= 0 then
@@ -446,7 +447,7 @@ local function damageMonster(monsterModel, player, damage, hitPos)
 					Contributed = rewardedSet[p] == true,
 				})
 			end
-			fireNearbyFX(pos, 450, "MeteorBurst", { Position = pos, Color = Color3.fromRGB(255, 165, 55), Size = 28 })
+			fireNearbyFX(pos, 450, "MeteorBurst", { Position = pos, Color = Color3.fromRGB(255, 165, 55), Size = 28, Sfx = "BossDefeat" })
 			if CombatBridge.ActivateOrbitalBeacon then
 				CombatBridge.ActivateOrbitalBeacon(180)
 			end
@@ -460,7 +461,7 @@ local function damageMonster(monsterModel, player, damage, hitPos)
 			if isInvasion and CombatBridge.AlienJammerActive and CombatBridge.OnInvasionKill then
 				CombatBridge.OnInvasionKill(player)
 			end
-			fireNearbyFX(pos, 260, "MeteorBurst", { Position = pos, Color = eyeColor, Size = 10 })
+			fireNearbyFX(pos, 260, "MeteorBurst", { Position = pos, Color = eyeColor, Size = 10, Sfx = isInvasion and "ProbePop" or "MonsterPop" })
 		end
 
 		monsterModel:Destroy()
@@ -555,7 +556,7 @@ local function fireVolley(player, shots, cfg)
 								local maxY = zeroG and 38 or 65
 								local curV = hrp.AssemblyLinearVelocity
 								hrp.AssemblyLinearVelocity = Vector3.new(curV.X, math.min(maxY, math.max(0, curV.Y) + boostY), curV.Z)
-								fireNearbyFX(endPos, 180, "MeteorBurst", { Position = endPos, Color = color, Size = 5 })
+								fireNearbyFX(endPos, 180, "MeteorBurst", { Position = endPos, Color = color, Size = 5, Sfx = "PvpBounce" })
 							end
 							hitSomething = true
 						end
@@ -827,6 +828,7 @@ CombatBridge.SpawnInvasionWave = function(count, getUfoPos)
 				From = beamFrom,
 				To = landPos,
 				Color = Color3.fromRGB(65, 245, 225),
+				Sfx = "ProbeBeam",
 			})
 			fireNearbyFX(landPos, 380, "ImpactRing", {
 				Position = landPos,

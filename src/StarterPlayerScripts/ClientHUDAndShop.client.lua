@@ -255,7 +255,7 @@ corner(eventBarFill, 6)
 local rightPanel = Instance.new("Frame")
 rightPanel.Name = "RightStatusPanel"
 rightPanel.AnchorPoint = Vector2.new(1, 0)
-rightPanel.Size = UDim2.new(0, 256, 0, 355)
+rightPanel.Size = UDim2.new(0, 256, 0, 396)
 rightPanel.Position = UDim2.new(1, -14, 0, 152)
 rightPanel.BackgroundTransparency = 1
 rightPanel.ZIndex = 2
@@ -471,6 +471,81 @@ local buffBadgeCap = Instance.new("UITextSizeConstraint")
 buffBadgeCap.MaxTextSize = 11
 buffBadgeCap.Parent = buffBadge
 
+-- Right Card 7: Compact 1-Tap Audio Controls Pill (Music: ON/LOW/OFF | SFX: ON/MUTE)
+local function fireAudioCue(kind, arg)
+	local ps = player:FindFirstChild("PlayerScripts")
+	local cue = ps and ps:FindFirstChild("VSAAudioCue")
+	if cue then
+		cue:Fire(kind, arg)
+	end
+end
+
+local audioCard = Instance.new("Frame")
+audioCard.Name = "VSAAudioCard"
+audioCard.Size = UDim2.new(1, 0, 0, 34)
+audioCard.BackgroundColor3 = Color3.fromRGB(16, 24, 38)
+audioCard.BackgroundTransparency = 0.04
+audioCard.Parent = rightPanel
+corner(audioCard, 10)
+stroke(audioCard, Color3.fromRGB(70, 145, 195), 1.6)
+
+local musicModes = { "ON", "LOW", "OFF" }
+local musicModeIdx = 1
+local sfxIsOn = true
+
+local musicToggleBtn = Instance.new("TextButton")
+musicToggleBtn.Name = "MusicToggleBtn"
+musicToggleBtn.Size = UDim2.new(0.54, -6, 1, -6)
+musicToggleBtn.Position = UDim2.new(0, 4, 0, 3)
+musicToggleBtn.BackgroundColor3 = Color3.fromRGB(26, 48, 72)
+musicToggleBtn.Text = "🎵 Music: ON"
+musicToggleBtn.TextColor3 = Color3.fromRGB(130, 238, 255)
+musicToggleBtn.Font = Enum.Font.GothamBold
+musicToggleBtn.TextSize = 11
+musicToggleBtn.Parent = audioCard
+corner(musicToggleBtn, 7)
+
+local sfxToggleBtn = Instance.new("TextButton")
+sfxToggleBtn.Name = "SfxToggleBtn"
+sfxToggleBtn.Size = UDim2.new(0.46, -6, 1, -6)
+sfxToggleBtn.Position = UDim2.new(0.54, 2, 0, 3)
+sfxToggleBtn.BackgroundColor3 = Color3.fromRGB(26, 56, 48)
+sfxToggleBtn.Text = "🔊 SFX: ON"
+sfxToggleBtn.TextColor3 = Color3.fromRGB(130, 255, 170)
+sfxToggleBtn.Font = Enum.Font.GothamBold
+sfxToggleBtn.TextSize = 11
+sfxToggleBtn.Parent = audioCard
+corner(sfxToggleBtn, 7)
+
+musicToggleBtn.MouseButton1Click:Connect(function()
+	musicModeIdx = (musicModeIdx % #musicModes) + 1
+	local mode = musicModes[musicModeIdx]
+	musicToggleBtn.Text = "🎵 Music: " .. mode
+	if mode == "ON" then
+		musicToggleBtn.BackgroundColor3 = Color3.fromRGB(26, 48, 72)
+		musicToggleBtn.TextColor3 = Color3.fromRGB(130, 238, 255)
+	elseif mode == "LOW" then
+		musicToggleBtn.BackgroundColor3 = Color3.fromRGB(54, 48, 28)
+		musicToggleBtn.TextColor3 = Color3.fromRGB(255, 224, 110)
+	else
+		musicToggleBtn.BackgroundColor3 = Color3.fromRGB(46, 30, 36)
+		musicToggleBtn.TextColor3 = Color3.fromRGB(220, 155, 165)
+	end
+	fireAudioCue("SetMusicMode", mode)
+	fireAudioCue("UIClick")
+end)
+
+sfxToggleBtn.MouseButton1Click:Connect(function()
+	sfxIsOn = not sfxIsOn
+	sfxToggleBtn.Text = sfxIsOn and "🔊 SFX: ON" or "🔇 SFX: OFF"
+	sfxToggleBtn.BackgroundColor3 = sfxIsOn and Color3.fromRGB(26, 56, 48) or Color3.fromRGB(46, 30, 36)
+	sfxToggleBtn.TextColor3 = sfxIsOn and Color3.fromRGB(130, 255, 170) or Color3.fromRGB(220, 155, 165)
+	fireAudioCue("SetSfxEnabled", sfxIsOn)
+	if sfxIsOn then
+		fireAudioCue("UIClick")
+	end
+end)
+
 -- =====================================================================
 -- LEFT-SIDE ACTION DOCK WITH CRISP VISUAL ICON BADGES!
 -- =====================================================================
@@ -535,7 +610,10 @@ local function makeVisualButton(iconKind, titleText, subText, accentColor, callb
 	sLbl.TextXAlignment = Enum.TextXAlignment.Left
 	sLbl.Parent = btn
 
-	btn.MouseButton1Click:Connect(callback)
+	btn.MouseButton1Click:Connect(function()
+		fireAudioCue(iconKind == "HQ" and "TeleportHQ" or "UIClick")
+		callback()
+	end)
 	return btn
 end
 
@@ -1512,6 +1590,12 @@ end
 ShopAction.OnClientEvent:Connect(function(kind, msg)
 	if kind == "Toast" and type(msg) == "string" then
 		showToast(msg)
+		local lower = string.lower(msg)
+		if string.find(lower, "need ") or string.find(lower, "too tough") or string.find(lower, "full") or string.find(lower, "cannot") or string.find(lower, "already max") then
+			fireAudioCue("WarnBop")
+		elseif string.find(lower, "bought") or string.find(lower, "unlocked") or string.find(lower, "upgraded") or string.find(lower, "equipped") or string.find(lower, "launched") then
+			fireAudioCue("BuySuccess")
+		end
 	end
 end)
 

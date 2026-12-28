@@ -331,7 +331,7 @@ local function spawnMeteor(instant)
 				task.wait(fallTime / steps)
 			end
 			if model.Parent then
-				fireNearbyFX(landPos, 260, "ImpactRing", { Position = landPos, Color = cfg.GlowColor, Size = cfg.Size * 2.2 })
+				fireNearbyFX(landPos, 260, "ImpactRing", { Position = landPos, Color = cfg.GlowColor, Size = cfg.Size * 2.2, Sfx = "MeteorLand" })
 			end
 		end)
 	end
@@ -349,7 +349,7 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 -- Damage a meteor (called ONLY by on-foot Drills or Vehicle Plows — never Blasters!)
-local function damageMeteor(meteorModel, player, damage, hitPos, yieldMult)
+local function damageMeteor(meteorModel, player, damage, hitPos, yieldMult, isPlow)
 	if not meteorModel or not meteorModel.Parent or meteorModel.Parent ~= meteorsFolder then return false end
 	if meteorModel:GetAttribute("Broken") then return false end
 
@@ -408,6 +408,8 @@ local function damageMeteor(meteorModel, player, damage, hitPos, yieldMult)
 	fireNearbyFX(fxPos, 220, "MineSparks", {
 		Position = fxPos,
 		Color = cfg.GlowColor,
+		Sfx = isPlow and "PlowHit" or "DrillHit",
+		Tier = tier,
 	})
 
 	-- Safe visual pulse using immutable OriginalSize (zero permanent shrinkage on concurrent hits!)
@@ -449,6 +451,8 @@ local function damageMeteor(meteorModel, player, damage, hitPos, yieldMult)
 			Position = pos,
 			Color = cfg.GlowColor,
 			Size = cfg.Size,
+			Sfx = "MeteorShatter",
+			Tier = tier,
 		})
 
 		meteorModel:Destroy()

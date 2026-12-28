@@ -99,6 +99,7 @@ local function buildVehicleModel(player, vCfg)
 	model:SetAttribute("OwnerUserId", player.UserId)
 	model:SetAttribute("OwnerName", player.Name)
 	model:SetAttribute("VehicleId", vCfg.Id)
+	model:SetAttribute("VehicleClass", cls)
 	model:SetAttribute("MaxSpeed", math.floor(vCfg.MaxSpeed * speedBonus))
 	model:SetAttribute("BoostSpeed", math.floor(vCfg.BoostSpeed * speedBonus))
 	model:SetAttribute("TurnSpeed", vCfg.TurnSpeed)
@@ -621,7 +622,7 @@ RunService.Heartbeat:Connect(function(dt)
 				for _, m in ipairs(meteorsFolder:GetChildren()) do
 					local core = m.PrimaryPart
 					if core and (core.Position - plow.Position).Magnitude <= (mineRadius + core.Size.X * 0.5) then
-						CombatBridge.DamageMeteor(m, driverPlr, mineDamage, core.Position, yieldMult)
+						CombatBridge.DamageMeteor(m, driverPlr, mineDamage, core.Position, yieldMult, true)
 					end
 				end
 			end

@@ -332,6 +332,7 @@ ShopAction.OnServerEvent:Connect(function(player, action, itemId)
 				Position = hrp.Position + Vector3.new(0, 4, 0),
 				Color = Color3.fromRGB(255, 220, 75),
 				Size = 26,
+				Sfx = "Rebirth",
 			})
 		end
 		ShopAction:FireClient(player, "Toast", msg)

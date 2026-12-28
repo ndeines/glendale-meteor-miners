@@ -549,6 +549,7 @@ task.spawn(function()
 						VisualFX:FireClient(player, "MineSparks", {
 							Position = slot.TowerPos + Vector3.new(0, 4.5, 0),
 							Color = Color3.fromRGB(95, 255, 145),
+							Sfx = "BaySparkle",
 						})
 					end
 				elseif slot and slot.VaultLabel and slot.VaultLabel.Parent then
@@ -592,6 +593,7 @@ task.spawn(function()
 								Position = slot.VaultPos + Vector3.new(0, 2, 0),
 								Color = Color3.fromRGB(70, 240, 120),
 								Size = 9,
+								Sfx = "VaultCollect",
 							})
 						end
 					end

@@ -1856,9 +1856,10 @@ def build_place():
     lighting.add(XmlNode("BloomEffect", "ArtifactBloom", ['<bool name="Enabled">true</bool>', '<float name="Intensity">0.48</float>', '<float name="Size">20</float>', '<float name="Threshold">1.18</float>']))
     lighting.add(XmlNode("ColorCorrectionEffect", "MidCenturyGrade", ['<bool name="Enabled">true</bool>', '<float name="Brightness">0.02</float>', '<float name="Contrast">0.06</float>', '<float name="Saturation">0.09</float>', '<Color3 name="TintColor"><R>1.0</R><G>0.97</G><B>0.92</B></Color3>']))
 
-    # ReplicatedStorage: GameConfig + Remotes
+    # ReplicatedStorage: GameConfig + SoundConfig + Remotes
     rs = XmlNode("ReplicatedStorage", "ReplicatedStorage")
     rs.add(make_script_node("ModuleScript", "GameConfig", "ReplicatedStorage/GameConfig.lua"))
+    rs.add(make_script_node("ModuleScript", "SoundConfig", "ReplicatedStorage/SoundConfig.lua"))
     remotes = rs.add(make_folder("Remotes"))
     for rname in ["MineHit", "FireBlaster", "ShopAction", "SpawnVehicle", "BossAlert", "WorldEvent", "VehicleFire", "VisualFX", "NPCDialogue"]:
         remotes.add(XmlNode("RemoteEvent", rname))
@@ -1883,6 +1884,7 @@ def build_place():
     sps.add(make_script_node("LocalScript", "ClientHUDAndShop", "StarterPlayerScripts/ClientHUDAndShop.client.lua"))
     sps.add(make_script_node("LocalScript", "VehicleController", "StarterPlayerScripts/VehicleController.client.lua"))
     sps.add(make_script_node("LocalScript", "ToolClient", "StarterPlayerScripts/ToolClient.client.lua"))
+    sps.add(make_script_node("LocalScript", "AudioDirector", "StarterPlayerScripts/AudioDirector.client.lua"))
     sp.add(XmlNode("StarterCharacterScripts", "StarterCharacterScripts"))
 
     # Standard empty services

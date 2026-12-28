@@ -211,6 +211,7 @@ RunService.Heartbeat:Connect(function()
 	if not lv or not av then return end
 
 	local now = os.clock()
+	local wasTurbo = now < roadTurboUntil
 	local cPos = chassis.Position
 	for _, pad in ipairs(boostPadList) do
 		if pad and pad.Parent then
@@ -218,6 +219,13 @@ RunService.Heartbeat:Connect(function()
 			local dz = cPos.Z - pad.Position.Z
 			if math.abs(cPos.Y - pad.Position.Y) <= 12 and (dx * dx + dz * dz) <= 144 then
 				roadTurboUntil = now + 2.5
+				if not wasTurbo then
+					local ps = player:FindFirstChild("PlayerScripts")
+					local cue = ps and ps:FindFirstChild("VSAAudioCue")
+					if cue then
+						cue:Fire(pad.Name == "BoostPad_SummitSkyJump" and "SkyJump" or "TurboBoost")
+					end
+				end
 				break
 			end
 		end

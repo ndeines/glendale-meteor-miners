@@ -408,6 +408,8 @@ function PlayerState.SellAllCargo(player, sellPos)
 			Position = sellPos or Vector3.new(64, 4, 22),
 			Color = Color3.fromRGB(55, 235, 165),
 			Size = 15,
+			Sfx = "SellPad",
+			HasBonus = (#tags > 0),
 		})
 		visualFX:FireClient(player, "CreditPopup", {
 			Amount = totalCash,
