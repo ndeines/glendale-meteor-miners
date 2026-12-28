@@ -380,15 +380,16 @@ RunService.Heartbeat:Connect(function(dt)
 			local hum = char and char:FindFirstChildOfClass("Humanoid")
 			local profile = PlayerState.Get(player)
 			if hrp and hum then
-				-- Hard safety check: if seated in any vehicle, return dogs cleanly!
+				-- Hard safety check: if seated in any vehicle, return pups cleanly!
 				if hum.SeatPart or (profile and (profile.InVehicleId or 0) > 0) then
-					returnAllDogsFor(player, "🐕 Dogs returned home while you drive!")
+					returnAllDogsFor(player, "🐕 Astro-Pups returned home while you drive!")
 				else
 					if wd.LastPos then
 						local delta = Vector3.new(hrp.Position.X - wd.LastPos.X, 0, hrp.Position.Z - wd.LastPos.Z).Magnitude
 						local speed = delta / math.max(stepDt, 0.01)
-						-- Reject vehicle surfing & teleports (max normal R1 walk speed is ~23 studs/sec!)
-						if delta > 0.05 and speed <= 36 then
+						-- Reject vehicle surfing & teleports while allowing F1+ Orbital Beacon WalkSpeed (~29 studs/s + net jitter)!
+						local maxAllowed = workspace:GetAttribute("OrbitalBeaconActive") == true and 48 or 38
+						if delta > 0.05 and speed <= maxAllowed then
 							wd.DistAccum += delta
 						end
 					end
@@ -401,7 +402,7 @@ RunService.Heartbeat:Connect(function(dt)
 						local parkMult = (z.Id == "Nibley" or z.Id == "Keppel") and 1.5 or 1.0
 						local payout = math.max(6, math.floor(6 * #wd.Dogs * lCfg.PayMultiplier * parkMult))
 						PlayerState.GrantHappyPupBuff(player)
-						local reason = parkMult > 1 and ("Park Walk (" .. tostring(#wd.Dogs) .. " dogs) + 20% Sell Buff!") or ""
+						local reason = parkMult > 1 and ("Park Stroll (" .. tostring(#wd.Dogs) .. " Astro-Pups) + 20% V.S.A. Sell!") or ""
 						PlayerState.AddCredits(player, payout, hrp.Position + Vector3.new(0, 3, 0), reason)
 					end
 				end

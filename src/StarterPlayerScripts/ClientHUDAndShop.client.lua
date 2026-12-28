@@ -122,11 +122,12 @@ local function drawButtonIcon(container, iconKind)
 	end
 end
 
--- ScreenGui
+-- ScreenGui (Sibling ZIndex cleanly layers Shop=10 < Comms=20 < Toast=30!)
 local gui = Instance.new("ScreenGui")
 gui.Name = "GlendaleMeteorHUD"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = playerGui
 
 -- =====================================================================
@@ -138,14 +139,18 @@ topCenterStack.AnchorPoint = Vector2.new(0.5, 0)
 topCenterStack.Size = UDim2.new(0, 470, 0, 145)
 topCenterStack.Position = UDim2.new(0.5, 0, 0, 10)
 topCenterStack.BackgroundTransparency = 1
+topCenterStack.ZIndex = 2
 topCenterStack.Parent = gui
+
+local topScale = Instance.new("UIScale")
+topScale.Parent = topCenterStack
 
 local centerLayout = Instance.new("UIListLayout")
 centerLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 centerLayout.Padding = UDim.new(0, 8)
 centerLayout.Parent = topCenterStack
 
--- 1. NIBLEY PARK DREAD TITAN BOSS BANNER
+-- 1. NIBLEY PARK SEISMIC CORE-GOLEM BOSS BANNER
 local bossFrame = Instance.new("Frame")
 bossFrame.Name = "BossFrame"
 bossFrame.Size = UDim2.new(1, 0, 0, 64)
@@ -160,12 +165,15 @@ local bossTitle = Instance.new("TextLabel")
 bossTitle.Size = UDim2.new(1, -16, 0, 26)
 bossTitle.Position = UDim2.new(0, 8, 0, 5)
 bossTitle.BackgroundTransparency = 1
-bossTitle.Text = "OBSIDIAN DREAD TITAN AT NIBLEY PARK!"
+bossTitle.Text = "💀 SEISMIC CORE-GOLEM AT NIBLEY PARK!"
 bossTitle.TextColor3 = Color3.fromRGB(255, 115, 90)
 bossTitle.TextStrokeTransparency = 0.15
 bossTitle.Font = Enum.Font.FredokaOne
-bossTitle.TextSize = 18
+bossTitle.TextScaled = true
 bossTitle.Parent = bossFrame
+local bossTitleCap = Instance.new("UITextSizeConstraint")
+bossTitleCap.MaxTextSize = 18
+bossTitleCap.Parent = bossTitle
 
 local bossBarBg = Instance.new("Frame")
 bossBarBg.Size = UDim2.new(0.92, 0, 0, 19)
@@ -190,7 +198,7 @@ bossHpText.Font = Enum.Font.GothamBold
 bossHpText.TextSize = 12
 bossHpText.Parent = bossBarBg
 
--- 2. WORLD EVENT BANNER (Meteor Shower / Alien UFO Invasion!)
+-- 2. WORLD EVENT BANNER (Verdugo Star-Ore Shower / Alien Signal Jammer!)
 local eventFrame = Instance.new("Frame")
 eventFrame.Name = "WorldEventBanner"
 eventFrame.Size = UDim2.new(1, 0, 0, 68)
@@ -205,22 +213,28 @@ local eventTitle = Instance.new("TextLabel")
 eventTitle.Size = UDim2.new(1, -16, 0, 24)
 eventTitle.Position = UDim2.new(0, 8, 0, 5)
 eventTitle.BackgroundTransparency = 1
-eventTitle.Text = "METEOR SHOWER OVER GLENDALE!"
+eventTitle.Text = "☄ VERDUGO STAR-ORE SHOWER!"
 eventTitle.TextColor3 = Color3.fromRGB(255, 228, 95)
 eventTitle.TextStrokeTransparency = 0.15
 eventTitle.Font = Enum.Font.FredokaOne
-eventTitle.TextSize = 18
+eventTitle.TextScaled = true
 eventTitle.Parent = eventFrame
+local eventTitleCap = Instance.new("UITextSizeConstraint")
+eventTitleCap.MaxTextSize = 18
+eventTitleCap.Parent = eventTitle
 
 local eventSub = Instance.new("TextLabel")
 eventSub.Size = UDim2.new(1, -16, 0, 16)
 eventSub.Position = UDim2.new(0, 8, 0, 29)
 eventSub.BackgroundTransparency = 1
-eventSub.Text = "2x METEOR VALUE ($)"
+eventSub.Text = "2x STAR-ORE VALUE ($)"
 eventSub.TextColor3 = Color3.fromRGB(215, 238, 255)
 eventSub.Font = Enum.Font.GothamBold
-eventSub.TextSize = 12
+eventSub.TextScaled = true
 eventSub.Parent = eventFrame
+local eventSubCap = Instance.new("UITextSizeConstraint")
+eventSubCap.MaxTextSize = 12
+eventSubCap.Parent = eventSub
 
 local eventBarBg = Instance.new("Frame")
 eventBarBg.Size = UDim2.new(0.92, 0, 0, 12)
@@ -236,28 +250,19 @@ eventBarFill.Parent = eventBarBg
 corner(eventBarFill, 6)
 
 -- =====================================================================
--- RIGHT-SIDE HUD STACK: CASH ($) + CARGO STORAGE + LOCATION + DOGS + VAULT!
+-- RIGHT-SIDE HUD STACK: CASH ($) + CARGO + LOCATION + PUPS + BAY + BUFFS!
 -- =====================================================================
 local rightPanel = Instance.new("Frame")
 rightPanel.Name = "RightStatusPanel"
 rightPanel.AnchorPoint = Vector2.new(1, 0)
 rightPanel.Size = UDim2.new(0, 256, 0, 355)
-rightPanel.Position = UDim2.new(1, -14, 0, 148)
+rightPanel.Position = UDim2.new(1, -14, 0, 152)
 rightPanel.BackgroundTransparency = 1
+rightPanel.ZIndex = 2
 rightPanel.Parent = gui
 
-local function updateRightPanelPosition()
-	local vp = camera and camera.ViewportSize or Vector2.new(1280, 720)
-	if vp.X < 850 then
-		rightPanel.Position = UDim2.new(1, -12, 0, 12)
-	else
-		rightPanel.Position = UDim2.new(1, -14, 0, 152)
-	end
-end
-updateRightPanelPosition()
-if camera then
-	camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateRightPanelPosition)
-end
+local rightScale = Instance.new("UIScale")
+rightScale.Parent = rightPanel
 
 local rightLayout = Instance.new("UIListLayout")
 rightLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
@@ -317,24 +322,26 @@ corner(cargoCard, 12)
 local cargoStroke = stroke(cargoCard, Color3.fromRGB(36, 195, 188), 2)
 
 local cargoText = Instance.new("TextLabel")
-cargoText.Size = UDim2.new(1, -18, 0, 22)
+cargoText.Size = UDim2.new(0.60, -10, 0, 22)
 cargoText.Position = UDim2.new(0, 9, 0, 5)
 cargoText.BackgroundTransparency = 1
 cargoText.Text = "🎒 0 / 10 Pieces"
 cargoText.TextColor3 = Color3.fromRGB(255, 255, 255)
 cargoText.Font = Enum.Font.GothamBlack
-cargoText.TextSize = 14
+cargoText.TextSize = 13
+cargoText.TextTruncate = Enum.TextTruncate.AtEnd
 cargoText.TextXAlignment = Enum.TextXAlignment.Left
 cargoText.Parent = cargoCard
 
 local cargoValText = Instance.new("TextLabel")
-cargoValText.Size = UDim2.new(1, -18, 0, 22)
-cargoValText.Position = UDim2.new(0, 9, 0, 5)
+cargoValText.Size = UDim2.new(0.40, -10, 0, 22)
+cargoValText.Position = UDim2.new(0.60, 0, 0, 5)
 cargoValText.BackgroundTransparency = 1
 cargoValText.Text = "Worth $0"
 cargoValText.TextColor3 = Color3.fromRGB(125, 250, 145)
 cargoValText.Font = Enum.Font.GothamBold
-cargoValText.TextSize = 13
+cargoValText.TextSize = 12
+cargoValText.TextTruncate = Enum.TextTruncate.AtEnd
 cargoValText.TextXAlignment = Enum.TextXAlignment.Right
 cargoValText.Parent = cargoCard
 
@@ -375,7 +382,7 @@ zoneLabel.Name = "ZoneLabel"
 zoneLabel.Size = UDim2.new(1, -20, 0, 23)
 zoneLabel.Position = UDim2.new(0, 10, 0, 4)
 zoneLabel.BackgroundTransparency = 1
-zoneLabel.Text = "📍 V.S.A. Brand Blvd HQ"
+zoneLabel.Text = "📍 Brand Blvd HQ Plaza"
 zoneLabel.TextColor3 = Color3.fromRGB(185, 235, 255)
 zoneLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
 zoneLabel.TextStrokeTransparency = 0.2
@@ -409,7 +416,7 @@ dogBadge.Name = "DogBadge"
 dogBadge.Size = UDim2.new(1, -20, 1, 0)
 dogBadge.Position = UDim2.new(0, 10, 0, 0)
 dogBadge.BackgroundTransparency = 1
-dogBadge.Text = "🐕 0/1 Astro-Pups Walking"
+dogBadge.Text = "🐕 0/1 Astro-Pups"
 dogBadge.TextColor3 = Color3.fromRGB(255, 232, 145)
 dogBadge.Font = Enum.Font.GothamBold
 dogBadge.TextSize = 12
@@ -431,14 +438,14 @@ vaultBadge.Name = "VaultBadge"
 vaultBadge.Size = UDim2.new(1, -20, 1, 0)
 vaultBadge.Position = UDim2.new(0, 10, 0, 0)
 vaultBadge.BackgroundTransparency = 1
-vaultBadge.Text = "🛰️ Bay Vault: $0 ($0/s)"
+vaultBadge.Text = "🛰️ Bay: $0 ($0/s)"
 vaultBadge.TextColor3 = Color3.fromRGB(125, 255, 165)
 vaultBadge.Font = Enum.Font.GothamBold
 vaultBadge.TextSize = 12
 vaultBadge.TextXAlignment = Enum.TextXAlignment.Right
 vaultBadge.Parent = vaultCard
 
--- Right Card 6: V.S.A. Active Town-Wide Buff / Alert Pill (Jammer, Telemetry, Orbital Beacon, Zero-G!)
+-- Right Card 6: V.S.A. Active Town-Wide Buff / Alert Pill (stacks all active buffs cleanly!)
 local buffCard = Instance.new("Frame")
 buffCard.Name = "VSABuffCard"
 buffCard.Size = UDim2.new(1, 0, 0, 34)
@@ -451,26 +458,33 @@ local buffStroke = stroke(buffCard, Color3.fromRGB(248, 195, 65), 2)
 
 local buffBadge = Instance.new("TextLabel")
 buffBadge.Name = "BuffBadge"
-buffBadge.Size = UDim2.new(1, -16, 1, 0)
-buffBadge.Position = UDim2.new(0, 8, 0, 0)
+buffBadge.Size = UDim2.new(1, -16, 1, -4)
+buffBadge.Position = UDim2.new(0, 8, 0, 2)
 buffBadge.BackgroundTransparency = 1
 buffBadge.Text = "🛰️ ORBITAL BEACON ACTIVE"
 buffBadge.TextColor3 = Color3.fromRGB(255, 228, 110)
 buffBadge.Font = Enum.Font.GothamBlack
-buffBadge.TextSize = 11
 buffBadge.TextScaled = true
 buffBadge.TextXAlignment = Enum.TextXAlignment.Right
 buffBadge.Parent = buffCard
+local buffBadgeCap = Instance.new("UITextSizeConstraint")
+buffBadgeCap.MaxTextSize = 11
+buffBadgeCap.Parent = buffBadge
 
 -- =====================================================================
 -- LEFT-SIDE ACTION DOCK WITH CRISP VISUAL ICON BADGES!
 -- =====================================================================
 local actionDock = Instance.new("Frame")
 actionDock.Name = "ActionDock"
+actionDock.AnchorPoint = Vector2.new(0, 0.5)
 actionDock.Size = UDim2.new(0, 230, 0, 265)
-actionDock.Position = UDim2.new(0, 14, 0.5, -132)
+actionDock.Position = UDim2.new(0, 14, 0.5, 0)
 actionDock.BackgroundTransparency = 1
+actionDock.ZIndex = 2
 actionDock.Parent = gui
+
+local dockScale = Instance.new("UIScale")
+dockScale.Parent = actionDock
 
 local dockLayout = Instance.new("UIListLayout")
 dockLayout.Padding = UDim.new(0, 10)
@@ -525,7 +539,7 @@ local function makeVisualButton(iconKind, titleText, subText, accentColor, callb
 	return btn
 end
 
--- TOAST MESSAGE BANNER (positioned cleanly above driveBar & hotbar!)
+-- TOAST MESSAGE BANNER (ZIndex=30 so Shop & Flight toasts ALWAYS render ON TOP of ShopModal & Comms!)
 local toastLabel = Instance.new("TextLabel")
 toastLabel.AnchorPoint = Vector2.new(0.5, 1)
 toastLabel.Size = UDim2.new(0, 520, 0, 44)
@@ -540,9 +554,13 @@ toastLabel.Font = Enum.Font.GothamBold
 toastLabel.TextSize = 14
 toastLabel.TextWrapped = true
 toastLabel.Visible = false
+toastLabel.ZIndex = 30
 toastLabel.Parent = gui
 corner(toastLabel, 12)
 stroke(toastLabel, Color3.fromRGB(36, 195, 188), 2)
+
+local toastScale = Instance.new("UIScale")
+toastScale.Parent = toastLabel
 
 local toastToken = 0
 local function showToast(msg)
@@ -557,7 +575,7 @@ local function showToast(msg)
 	end)
 end
 
--- V.S.A. COMMS DIALOGUE CARD (triggered when talking to Director Vance, Dr. Maya, or Scoutmaster Gus!)
+-- V.S.A. COMMS DIALOGUE CARD (ZIndex=20, triggered when talking to Vance, Dr. Maya, or Scoutmaster Gus!)
 local commsCard = Instance.new("Frame")
 commsCard.Name = "VSACommsCard"
 commsCard.AnchorPoint = Vector2.new(0.5, 1)
@@ -566,20 +584,13 @@ commsCard.Position = UDim2.new(0.5, 0, 1, -158)
 commsCard.BackgroundColor3 = Color3.fromRGB(16, 25, 42)
 commsCard.BackgroundTransparency = 0.04
 commsCard.Visible = false
+commsCard.ZIndex = 20
 commsCard.Parent = gui
 corner(commsCard, 16)
 local commsStroke = stroke(commsCard, Color3.fromRGB(36, 195, 188), 2.5)
 
 local commsScale = Instance.new("UIScale")
 commsScale.Parent = commsCard
-local function updateCommsScale()
-	local vp = camera and camera.ViewportSize or Vector2.new(1280, 720)
-	commsScale.Scale = math.min(1, (vp.X - 24) / 570)
-end
-updateCommsScale()
-if camera then
-	camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateCommsScale)
-end
 
 local commsBadge = Instance.new("TextLabel")
 commsBadge.Size = UDim2.new(0, 54, 0, 54)
@@ -640,15 +651,22 @@ commsCloseBtn.Parent = commsCard
 corner(commsCloseBtn, 8)
 
 local commsToken = 0
-commsCard:GetPropertyChangedSignal("Visible"):Connect(function()
-	toastLabel.Position = commsCard.Visible and UDim2.new(0.5, 0, 1, -274) or UDim2.new(0.5, 0, 1, -154)
-end)
+local function updateToastPosition()
+	local h = gui.AbsoluteSize.Y
+	if h > 0 and h < 480 then
+		-- Compact mobile phone height: keep toast cleanly positioned near top-bottom edge without hitting Boss banner!
+		toastLabel.Position = commsCard.Visible and UDim2.new(0.5, 0, 1, -210) or UDim2.new(0.5, 0, 1, -118)
+	else
+		toastLabel.Position = commsCard.Visible and UDim2.new(0.5, 0, 1, -274) or UDim2.new(0.5, 0, 1, -154)
+	end
+end
+commsCard:GetPropertyChangedSignal("Visible"):Connect(updateToastPosition)
 commsCloseBtn.MouseButton1Click:Connect(function()
 	commsToken += 1
 	commsCard.Visible = false
 end)
 
--- 7-TAB V.S.A. HANGAR, MISSION CONTROL BAY & APOLLO-GLENDALE FLIGHT DECK MODAL!
+-- 7-TAB V.S.A. HANGAR, MISSION CONTROL BAY & APOLLO-GLENDALE FLIGHT DECK MODAL (ZIndex=10)
 local shopModal = Instance.new("Frame")
 shopModal.Name = "ShopModal"
 shopModal.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -656,19 +674,47 @@ shopModal.Size = UDim2.new(0, 740, 0, 480)
 shopModal.Position = UDim2.new(0.5, 0, 0.5, 0)
 shopModal.BackgroundColor3 = Color3.fromRGB(16, 22, 36)
 shopModal.Visible = false
+shopModal.ZIndex = 10
 shopModal.Parent = gui
 corner(shopModal, 18)
 stroke(shopModal, Color3.fromRGB(36, 195, 188), 2.5)
 
 local shopScale = Instance.new("UIScale")
 shopScale.Parent = shopModal
-local function updateShopScale()
-	local vp = camera and camera.ViewportSize or Vector2.new(1280, 720)
-	shopScale.Scale = math.min(1, (vp.X - 24) / 740, (vp.Y - 24) / 480)
+
+-- Unified Responsive HUD Layout (uses gui.AbsoluteSize so TopBarInset is respected on Phones, Tablets & Desktops!)
+local function updateResponsiveLayout()
+	local abs = gui.AbsoluteSize
+	local w = abs.X > 100 and abs.X or (camera and camera.ViewportSize.X or 1280)
+	local h = abs.Y > 100 and abs.Y or (camera and (camera.ViewportSize.Y - 58) or 662)
+
+	shopScale.Scale = math.clamp(math.min(1, (w - 20) / 740, (h - 20) / 480), 0.48, 1)
+	toastScale.Scale = math.clamp(math.min(1, (w - 24) / 530), 0.62, 1)
+	commsScale.Scale = math.clamp(math.min(1, (w - 24) / 560, (h - 110) / 260), 0.58, 1)
+
+	-- Scale side docks and top banners cleanly on tablets (<1050px) and phones (<850px) so ZERO panels collide!
+	local hudScale = math.clamp(math.min(1, w / 1060, h / 560), 0.56, 1)
+	rightScale.Scale = hudScale
+	dockScale.Scale = hudScale
+	topScale.Scale = math.clamp(math.min(1, (w - 340 * hudScale) / 470, h / 540), 0.52, 1)
+
+	if w < 850 or h < 480 then
+		-- Compact phone/small tablet layout: keep rightPanel above mobile Jump button & actionDock above thumbstick!
+		rightPanel.Position = UDim2.new(1, -8, 0, 6)
+		actionDock.Position = UDim2.new(0, 8, 0.34, 0)
+		commsCard.Position = UDim2.new(0.5, 0, 1, -108)
+	else
+		rightPanel.Position = UDim2.new(1, -14, 0, 158)
+		actionDock.Position = UDim2.new(0, 14, 0.5, 0)
+		commsCard.Position = UDim2.new(0.5, 0, 1, -158)
+	end
+	updateToastPosition()
 end
-updateShopScale()
+
+updateResponsiveLayout()
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateResponsiveLayout)
 if camera then
-	camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateShopScale)
+	camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateResponsiveLayout)
 end
 
 local shopHeader = Instance.new("TextLabel")
@@ -767,7 +813,7 @@ local function refreshPlotVaultInPlace()
 	local vaultCash = player:GetAttribute("PlotVaultCash") or 0
 	local plotRate = player:GetAttribute("PlotCashPerSec") or 0
 	livePlotStatsLbl.Text = string.format(
-		"Passive Rate: $%s/sec   •   HQ Sell Mult: %.2fx\nVault Ready: $%s  (Or step on your green HQ Vault Pad!)",
+		"Passive Rate: $%s/sec   •   Launch Bay Sell Mult: %.2fx\nVault Ready: $%s  (Or step on your HQ Vault Pad!)",
 		formatNum(plotRate), sellMult, formatNum(vaultCash)
 	)
 	livePlotCollectBtn.BackgroundColor3 = vaultCash > 0 and Color3.fromRGB(36, 185, 95) or Color3.fromRGB(64, 74, 92)
@@ -1103,13 +1149,13 @@ local function rebuildShopList()
 				formatNum(item.StorageCapacity or 0), item.YieldMult or 1.0, item.MaxSpeed, item.MineDamage, item.Seats
 			)
 		elseif currentTab == "Backpacks" then
-			statsText = string.format("Holds %s Meteor Pieces — %s", formatNum(item.Capacity), item.Desc)
+			statsText = string.format("Holds %s Star-Ore Pieces — %s", formatNum(item.Capacity), item.Desc)
 		elseif currentTab == "Drills" then
 			statsText = string.format("%d Power • %.1fx Piece Yield • Range %d — %s", item.Damage, item.YieldMult or 1.0, item.Range, item.Desc)
 		elseif currentTab == "Blasters" then
-			statsText = string.format("%d Power x%d Orbs (Monsters & Bosses Only) — %s", item.Damage, item.Projectiles or 1, item.Desc)
+			statsText = string.format("%d Power x%d Orbs (Probe-Bots, Monsters & Bosses) — %s", item.Damage, item.Projectiles or 1, item.Desc)
 		elseif currentTab == "Leashes" then
-			statsText = string.format("Walk up to %d Dogs • %.2fx Pay (+20%% HQ Sell Buff) — %s", item.MaxDogs, item.PayMultiplier, item.Desc)
+			statsText = string.format("Walk up to %d Astro-Pups • %.2fx Pay (+20%% V.S.A. Sell) — %s", item.MaxDogs, item.PayMultiplier, item.Desc)
 		end
 
 		local descLbl = Instance.new("TextLabel")
@@ -1139,7 +1185,7 @@ local function rebuildShopList()
 		if currentTab == "Vehicles" then
 			local owned = hasOwnedVehicle(item.Id)
 			if owned and eqVeh == item.Id then
-				buyBtn.Text = "SPAWN RIDE"
+				buyBtn.Text = "SPAWN ROVER"
 				buyBtn.BackgroundColor3 = Color3.fromRGB(34, 168, 95)
 			elseif owned then
 				buyBtn.Text = "EQUIP & SPAWN"
@@ -1347,35 +1393,47 @@ for _, attr in ipairs({ "Rebirths", "PlotDropperLevel", "PlotVaultCash", "PlotCa
 end
 updateVaultAndRebirthHUD()
 
--- Sync V.S.A. Live Town-Wide Buff / Alert Pill (Jammer, Telemetry Surge, Orbital Beacon, Zero-G!)
+-- Sync V.S.A. Live Town-Wide Buff / Alert Pill (combines ALL simultaneous active buffs!)
 local function updateVSABuffsHUD()
 	local zeroG = workspace:GetAttribute("ZeroGQuakeActive") == true
 	local jammed = workspace:GetAttribute("AlienJammerActive") == true
 	local orbital = workspace:GetAttribute("OrbitalBeaconActive") == true
 	local telemetry = workspace:GetAttribute("ClearSkyTelemetryActive") == true
 
-	if zeroG then
-		buffCard.Visible = true
-		buffBadge.Text = "🌍 ZERO-G MOON-JUMPS ACTIVE!"
-		buffBadge.TextColor3 = Color3.fromRGB(130, 245, 255)
-		buffStroke.Color = Color3.fromRGB(90, 230, 255)
-	elseif jammed then
-		buffCard.Visible = true
-		buffBadge.Text = "🛸 DRONES JAMMED — POP PROBES!"
-		buffBadge.TextColor3 = Color3.fromRGB(255, 190, 85)
-		buffStroke.Color = Color3.fromRGB(255, 145, 55)
-	elseif orbital then
-		buffCard.Visible = true
-		buffBadge.Text = "🛰️ ORBITAL BEACON (+30% SPD • 1.5x)"
-		buffBadge.TextColor3 = Color3.fromRGB(255, 228, 105)
-		buffStroke.Color = Color3.fromRGB(248, 195, 65)
-	elseif telemetry then
-		buffCard.Visible = true
-		buffBadge.Text = "📡 2x CLEAR-SKY TELEMETRY!"
-		buffBadge.TextColor3 = Color3.fromRGB(125, 255, 175)
-		buffStroke.Color = Color3.fromRGB(65, 235, 145)
-	else
+	local tags = {}
+	if zeroG then table.insert(tags, "🌍 ZERO-G") end
+	if jammed then table.insert(tags, "🛸 JAMMED") end
+	if orbital then table.insert(tags, "🛰️ BEACON (+30%/1.5x)") end
+	if telemetry then table.insert(tags, "📡 2x TELEMETRY") end
+
+	if #tags == 0 then
 		buffCard.Visible = false
+		return
+	end
+
+	buffCard.Visible = true
+	if #tags == 1 then
+		if zeroG then
+			buffBadge.Text = "🌍 ZERO-G MOON-JUMPS ACTIVE!"
+			buffBadge.TextColor3 = Color3.fromRGB(130, 245, 255)
+			buffStroke.Color = Color3.fromRGB(90, 230, 255)
+		elseif jammed then
+			buffBadge.Text = "🛸 DRONES JAMMED — POP PROBES!"
+			buffBadge.TextColor3 = Color3.fromRGB(255, 190, 85)
+			buffStroke.Color = Color3.fromRGB(255, 145, 55)
+		elseif orbital then
+			buffBadge.Text = "🛰️ ORBITAL BEACON (+30% SPD • 1.5x)"
+			buffBadge.TextColor3 = Color3.fromRGB(255, 228, 105)
+			buffStroke.Color = Color3.fromRGB(248, 195, 65)
+		else
+			buffBadge.Text = "📡 2x CLEAR-SKY TELEMETRY!"
+			buffBadge.TextColor3 = Color3.fromRGB(125, 255, 175)
+			buffStroke.Color = Color3.fromRGB(65, 235, 145)
+		end
+	else
+		buffBadge.Text = table.concat(tags, " • ")
+		buffBadge.TextColor3 = Color3.fromRGB(255, 235, 130)
+		buffStroke.Color = Color3.fromRGB(248, 195, 65)
 	end
 end
 
@@ -1442,12 +1500,14 @@ for _, attr in ipairs({
 	end)
 end
 
--- Update Plot Vault text IN PLACE every 1s so we NEVER destroy buttons mid-click!
-player:GetAttributeChangedSignal("PlotVaultCash"):Connect(function()
-	if shopModal.Visible and currentTab == "Plot" then
-		refreshPlotVaultInPlace()
-	end
-end)
+-- Update Plot Vault & Rate text IN PLACE so we NEVER destroy buttons mid-click!
+for _, pAttr in ipairs({ "PlotVaultCash", "PlotCashPerSec" }) do
+	player:GetAttributeChangedSignal(pAttr):Connect(function()
+		if shopModal.Visible and currentTab == "Plot" then
+			refreshPlotVaultInPlace()
+		end
+	end)
+end
 
 ShopAction.OnClientEvent:Connect(function(kind, msg)
 	if kind == "Toast" and type(msg) == "string" then
@@ -1465,14 +1525,15 @@ local function formatTimer(sec)
 end
 
 BossAlert.OnClientEvent:Connect(function(kind, data)
-	if kind == "Spawned" then
-		activeBossName = (data and data.Name) or "SEISMIC CORE-GOLEM"
+	if kind == "Spawned" and type(data) == "table" then
+		activeBossName = data.Name or "SEISMIC CORE-GOLEM"
 		bossFrame.Visible = true
-		bossTitle.Text = "💀 " .. activeBossName .. " AT NIBLEY PARK! (3:00)"
-		bossBarFill.Size = UDim2.new(1, 0, 1, 0)
+		bossTitle.Text = "💀 " .. activeBossName .. " AT NIBLEY PARK! (" .. formatTimer(data.Remaining or 180) .. ")"
+		local ratio = math.clamp((data.HP or 1) / math.max(1, data.MaxHP or 1), 0, 1)
+		bossBarFill.Size = UDim2.new(ratio, 0, 1, 0)
 		bossHpText.Text = formatNum(data.HP) .. " / " .. formatNum(data.MaxHP) .. " HP"
-		showToast("💀 SEISMIC ALERT! Cool the Core-Golem at Nibley Park for the Orbital Beacon & Trophy!")
-	elseif kind == "Update" then
+		showToast("💀 SEISMIC ALERT! Blast the Core-Golem at Nibley Park (East) for the Orbital Beacon & Trophy!")
+	elseif kind == "Update" and type(data) == "table" then
 		bossFrame.Visible = true
 		local ratio = math.clamp((data.HP or 0) / math.max(1, data.MaxHP or 1), 0, 1)
 		bossBarFill.Size = UDim2.new(ratio, 0, 1, 0)
@@ -1483,7 +1544,11 @@ BossAlert.OnClientEvent:Connect(function(kind, data)
 		end
 	elseif kind == "Defeated" then
 		bossFrame.Visible = false
-		showToast("🏆 Core-Golem Stabilized! Huge Cash ($), Nibley Trophy & 3-min Orbital Beacon unlocked!")
+		if type(data) == "table" and data.Contributed == false then
+			showToast("🏆 V.S.A. Crew stabilized the Core-Golem! 3-min Orbital Beacon (+30% Spd, 1.5x Ore) active!")
+		else
+			showToast("🏆 Core-Golem Stabilized! Huge Cash ($), Nibley Trophy & 3-min Orbital Beacon unlocked!")
+		end
 	elseif kind == "Retreated" then
 		bossFrame.Visible = false
 		showToast("🌍 The Core-Golem released a playful Zero-G Gravity Pulse before retreating!")
@@ -1492,26 +1557,64 @@ end)
 
 -- WORLD EVENT HANDLER: Verdugo Star-Ore Shower & Alien Signal Jammer Intercept (JPL Golden-Hour Base!)
 local GOLDEN_HOUR_AMBIENT = Color3.fromRGB(158, 143, 138)
+local GOLDEN_ATMO_COLOR = Color3.fromRGB(245, 209, 173)
+local GOLDEN_ATMO_DECAY = Color3.fromRGB(163, 138, 179)
+
 local function setEventSky(eventType)
 	local ti = TweenInfo.new(2.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local atmo = Lighting:FindFirstChild("GoldenHourAtmosphere")
+	local rays = Lighting:FindFirstChild("VerdugoSunRays")
+
 	if eventType == "MeteorShower" then
 		TweenService:Create(Lighting, ti, {
 			ClockTime = 19.2,
 			OutdoorAmbient = Color3.fromRGB(92, 92, 148),
 			Brightness = 2.0,
 		}):Play()
+		if atmo and atmo:IsA("Atmosphere") then
+			TweenService:Create(atmo, ti, { Color = Color3.fromRGB(120, 130, 195), Decay = Color3.fromRGB(70, 75, 130), Glare = 0.12 }):Play()
+		end
+		if rays and rays:IsA("SunRaysEffect") then
+			TweenService:Create(rays, ti, { Intensity = 0.04 }):Play()
+		end
 	elseif eventType == "AlienInvasion" then
 		TweenService:Create(Lighting, ti, {
 			ClockTime = 18.4,
 			OutdoorAmbient = Color3.fromRGB(80, 148, 128),
 			Brightness = 2.1,
 		}):Play()
+		if atmo and atmo:IsA("Atmosphere") then
+			TweenService:Create(atmo, ti, { Color = Color3.fromRGB(115, 205, 190), Decay = Color3.fromRGB(58, 118, 112), Glare = 0.15 }):Play()
+		end
+		if rays and rays:IsA("SunRaysEffect") then
+			TweenService:Create(rays, ti, { Intensity = 0.05 }):Play()
+		end
 	else
 		TweenService:Create(Lighting, ti, {
 			ClockTime = 16.75,
 			OutdoorAmbient = GOLDEN_HOUR_AMBIENT,
 			Brightness = 2.6,
 		}):Play()
+		if atmo and atmo:IsA("Atmosphere") then
+			TweenService:Create(atmo, ti, { Color = GOLDEN_ATMO_COLOR, Decay = GOLDEN_ATMO_DECAY, Glare = 0.45 }):Play()
+		end
+		if rays and rays:IsA("SunRaysEffect") then
+			TweenService:Create(rays, ti, { Intensity = 0.14 }):Play()
+		end
+	end
+end
+
+local function styleEventBanner(eventType)
+	if eventType == "AlienInvasion" then
+		eventFrame.BackgroundColor3 = Color3.fromRGB(14, 34, 32)
+		eventStroke.Color = Color3.fromRGB(65, 235, 215)
+		eventTitle.TextColor3 = Color3.fromRGB(115, 255, 230)
+		eventBarFill.BackgroundColor3 = Color3.fromRGB(65, 235, 215)
+	else
+		eventFrame.BackgroundColor3 = Color3.fromRGB(22, 24, 52)
+		eventStroke.Color = Color3.fromRGB(248, 195, 65)
+		eventTitle.TextColor3 = Color3.fromRGB(255, 228, 95)
+		eventBarFill.BackgroundColor3 = Color3.fromRGB(36, 195, 188)
 	end
 end
 
@@ -1522,23 +1625,22 @@ WorldEvent.OnClientEvent:Connect(function(kind, data)
 		eventSub.Text = data.Subtitle or ""
 		local ratio = math.clamp((data.Remaining or 1) / math.max(1, data.Duration or 1), 0, 1)
 		eventBarFill.Size = UDim2.new(ratio, 0, 1, 0)
-
+		styleEventBanner(data.Type)
 		if data.Type == "AlienInvasion" then
-			eventFrame.BackgroundColor3 = Color3.fromRGB(14, 34, 32)
-			eventStroke.Color = Color3.fromRGB(65, 235, 215)
-			eventTitle.TextColor3 = Color3.fromRGB(115, 255, 230)
-			eventBarFill.BackgroundColor3 = Color3.fromRGB(65, 235, 215)
-			showToast("🛸 SIGNAL JAMMER! Pop 6 Alien Probe-Bots to shatter the jammer & trigger 2x Telemetry!")
+			showToast("🛸 SIGNAL JAMMER! Pop 6 hovering Alien Probe-Bots under the UFO for $350 + 2x Telemetry!")
 		else
-			eventFrame.BackgroundColor3 = Color3.fromRGB(22, 24, 52)
-			eventStroke.Color = Color3.fromRGB(248, 195, 65)
-			eventTitle.TextColor3 = Color3.fromRGB(255, 228, 95)
-			eventBarFill.BackgroundColor3 = Color3.fromRGB(36, 195, 188)
 			showToast("☄ Verdugo Star-Ore Shower! Fresh meteors + 2x Star-Ore Value ($)")
 		end
 		setEventSky(data.Type)
 
 	elseif kind == "Tick" and type(data) == "table" then
+		if not eventFrame.Visible and data.Type then
+			-- Late-join recovery if client missed Start while loading!
+			eventFrame.Visible = true
+			eventTitle.Text = data.Title or "V.S.A. WORLD EVENT!"
+			styleEventBanner(data.Type)
+			setEventSky(data.Type)
+		end
 		local ratio = math.clamp((data.Remaining or 0) / math.max(1, data.Duration or 1), 0, 1)
 		eventBarFill.Size = UDim2.new(ratio, 0, 1, 0)
 		if data.Subtitle then
@@ -1652,7 +1754,12 @@ local function spawnFloatingText(worldPos, text, color)
 	Debris:AddItem(anchor, 0.95)
 end
 
+local activeFxCount = 0
+local lastSparkTime = 0
+
 local function spawnBubbleOrb(data)
+	if activeFxCount >= 28 then return end
+	activeFxCount += 1
 	local orb = Instance.new("Part")
 	orb.Shape = Enum.PartType.Ball
 	orb.Size = Vector3.new(data.Radius * 2, data.Radius * 2, data.Radius * 2)
@@ -1661,8 +1768,13 @@ local function spawnBubbleOrb(data)
 	orb.Transparency = 0.1
 	orb.Anchored = true
 	orb.CanCollide = false
+	orb.CastShadow = false
 	orb.CFrame = CFrame.new(data.From)
 	orb.Parent = workspace
+
+	orb.Destroying:Connect(function()
+		activeFxCount = math.max(0, activeFxCount - 1)
+	end)
 
 	local tw = TweenService:Create(orb, TweenInfo.new(data.Duration, Enum.EasingStyle.Linear), {
 		Position = data.To,
@@ -1678,7 +1790,7 @@ local function spawnBubbleOrb(data)
 	end)
 end
 
--- SNAPPY 60FPS CLIENT VISUAL EFFECTS (with batched BubbleVolley support!)
+-- SNAPPY 60FPS CLIENT VISUAL EFFECTS (with batched BubbleVolley & tablet FX budget cap!)
 VisualFX.OnClientEvent:Connect(function(kind, data)
 	if kind == "BubbleVolley" and type(data) == "table" then
 		for _, shotData in ipairs(data) do
@@ -1695,17 +1807,22 @@ VisualFX.OnClientEvent:Connect(function(kind, data)
 		beam.Material = Enum.Material.Neon
 		beam.Anchored = true
 		beam.CanCollide = false
+		beam.CastShadow = false
 		beam.CFrame = CFrame.lookAt(data.From, data.To) * CFrame.new(0, 0, -dist / 2)
 		beam.Parent = workspace
 		TweenService:Create(beam, TweenInfo.new(0.24), { Transparency = 1 }):Play()
 		Debris:AddItem(beam, 0.26)
 
 	elseif kind == "MineSparks" then
+		local now = os.clock()
+		if (now - lastSparkTime) < 0.05 then return end
+		lastSparkTime = now
 		local p = Instance.new("Part")
 		p.Size = Vector3.new(0.5, 0.5, 0.5)
 		p.Transparency = 1
 		p.Anchored = true
 		p.CanCollide = false
+		p.CastShadow = false
 		p.Position = data.Position
 		p.Parent = workspace
 
@@ -1716,7 +1833,7 @@ VisualFX.OnClientEvent:Connect(function(kind, data)
 		em.Lifetime = NumberRange.new(0.25, 0.5)
 		em.SpreadAngle = Vector2.new(180, 180)
 		em.Parent = p
-		em:Emit(14)
+		em:Emit(12)
 		Debris:AddItem(p, 0.7)
 
 	elseif kind == "MeteorBurst" then
@@ -1725,6 +1842,7 @@ VisualFX.OnClientEvent:Connect(function(kind, data)
 		p.Transparency = 1
 		p.Anchored = true
 		p.CanCollide = false
+		p.CastShadow = false
 		p.Position = data.Position
 		p.Parent = workspace
 
@@ -1735,10 +1853,12 @@ VisualFX.OnClientEvent:Connect(function(kind, data)
 		em.Lifetime = NumberRange.new(0.45, 0.9)
 		em.SpreadAngle = Vector2.new(180, 180)
 		em.Parent = p
-		em:Emit(38)
+		em:Emit(32)
 		Debris:AddItem(p, 1.1)
 
 	elseif kind == "ImpactRing" then
+		if activeFxCount >= 28 then return end
+		activeFxCount += 1
 		local ring = Instance.new("Part")
 		ring.Shape = Enum.PartType.Cylinder
 		ring.Size = Vector3.new(0.4, 2, 2)
@@ -1747,8 +1867,12 @@ VisualFX.OnClientEvent:Connect(function(kind, data)
 		ring.Transparency = 0.25
 		ring.Anchored = true
 		ring.CanCollide = false
+		ring.CastShadow = false
 		ring.CFrame = CFrame.new(data.Position) * CFrame.Angles(0, 0, math.rad(90))
 		ring.Parent = workspace
+		ring.Destroying:Connect(function()
+			activeFxCount = math.max(0, activeFxCount - 1)
+		end)
 		local sz = data.Size or 14
 		TweenService:Create(ring, TweenInfo.new(0.38, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 			Size = Vector3.new(0.2, sz, sz),
@@ -1770,6 +1894,9 @@ VisualFX.OnClientEvent:Connect(function(kind, data)
 	end
 end)
 
+-- Request active World Event & Boss state now that all client listeners are connected!
+WorldEvent:FireServer("RequestSync")
+
 task.delay(1.5, function()
-	showToast("🛰️ Welcome to Verdugo Space Agency! Talk to Director Vance or drill Star-Ore for the Launch Bay!")
+	showToast("🛰️ Welcome to Verdugo Space Agency! Head West for Star-Ore or talk to Director Vance!")
 end)

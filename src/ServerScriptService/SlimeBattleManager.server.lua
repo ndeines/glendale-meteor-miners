@@ -48,8 +48,11 @@ local HOUSE_CENTERS = {
 local function isMonsterSpotClear(x, z)
 	-- Keep Brand Blvd HQ Plaza + Plots safe!
 	if math.abs(x) < 160 and z > -60 and z < 150 then return false end
-	-- Keep Mark Keppel buildings clear!
+	-- Keep Mark Keppel buildings & Science Outpost (Dr. Maya Chen) clear!
 	if x >= -570 and x <= -400 and z >= -130 and z <= 12 then return false end
+	if x >= -428 and x <= -404 and z >= 30 and z <= 54 then return false end
+	-- Keep Nibley Seismic Station (Scoutmaster Gus) clear!
+	if x >= 380 and x <= 402 and z >= -62 and z <= -42 then return false end
 	-- Keep all 26 Glendale homes clear!
 	for _, hc in ipairs(HOUSE_CENTERS) do
 		if math.abs(x - hc[1]) < 24 and math.abs(z - hc[2]) < 24 then
@@ -94,6 +97,7 @@ local MONSTER_ZONES = {
 	},
 }
 
+local BOSS_DISPLAY_NAME = "SEISMIC CORE-GOLEM"
 local activeBoss = nil
 local activeBossMaxHP = 1500
 local bossContributors = {}
@@ -109,6 +113,7 @@ local function makeMonsterPart(model, name, size, color, material, shape, canCol
 	if shape then p.Shape = shape end
 	p.Anchored = true
 	p.CanCollide = canCollide == true
+	p.CastShadow = (material ~= Enum.Material.Neon) and (size.Y >= 2.8)
 	p.Transparency = transparency or 0
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
@@ -134,7 +139,7 @@ local function updateMonsterBar(monsterModel, forceBossAlert)
 		if forceBossAlert or (now - lastBossBarPush) >= 0.15 or hp <= 0 then
 			lastBossBarPush = now
 			BossAlert:FireAllClients("Update", {
-				Name = monsterModel:GetAttribute("DisplayName") or "OBSIDIAN DREAD TITAN",
+				Name = monsterModel:GetAttribute("DisplayName") or BOSS_DISPLAY_NAME,
 				HP = math.max(0, math.ceil(hp)),
 				MaxHP = maxHp,
 			})
@@ -279,6 +284,88 @@ local function createMonsterModel(cfg, x, z, isBoss)
 	return model
 end
 
+-- Sleek hovering 1960s silver-chrome & glowing cyan Alien Probe-Bot (spawned under UFO during Signal Jammer!)
+local function createProbeBotModel(x, z)
+	local y = GameConfig.GetGroundY(x, z)
+	local model = Instance.new("Model")
+	model.Name = "AlienProbeBot"
+	model:SetAttribute("DisplayName", "🛸 Alien Probe-Bot")
+	model:SetAttribute("Health", 115)
+	model:SetAttribute("MaxHealth", 115)
+	model:SetAttribute("Reward", 60)
+	model:SetAttribute("IsBoss", false)
+	model:SetAttribute("IsInvasion", true)
+	model:SetAttribute("EyeColor", Color3.fromRGB(65, 245, 225))
+
+	local body = makeMonsterPart(model, "Body", Vector3.new(4.2, 4.2, 4.2), Color3.fromRGB(214, 222, 232), Enum.Material.Metal, Enum.PartType.Ball, false)
+	body.CFrame = CFrame.new(x, y + 6.5, z)
+	local ring = makeMonsterPart(model, "Ring", Vector3.new(0.65, 6.2, 6.2), Color3.fromRGB(65, 245, 225), Enum.Material.Neon, Enum.PartType.Cylinder, false)
+	local eye = makeMonsterPart(model, "ScannerEye", Vector3.new(1.5, 1.5, 1.0), Color3.fromRGB(255, 85, 65), Enum.Material.Neon, Enum.PartType.Ball, false)
+	local antenna = makeMonsterPart(model, "Antenna", Vector3.new(0.35, 2.8, 0.35), Color3.fromRGB(190, 200, 212), Enum.Material.Metal, Enum.PartType.Block, false)
+	local tip = makeMonsterPart(model, "AntennaTip", Vector3.new(0.9, 0.9, 0.9), Color3.fromRGB(95, 255, 165), Enum.Material.Neon, Enum.PartType.Ball, false)
+
+	local bb = Instance.new("BillboardGui")
+	bb.Name = "MonsterBillboard"
+	bb.Size = UDim2.new(0, 170, 0, 44)
+	bb.StudsOffset = Vector3.new(0, 4.8, 0)
+	bb.MaxDistance = 260
+	bb.AlwaysOnTop = true
+	bb.Parent = body
+
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.new(1, 0, 0, 22)
+	title.BackgroundTransparency = 1
+	title.Text = "🛸 Alien Probe-Bot"
+	title.TextColor3 = Color3.fromRGB(115, 255, 235)
+	title.TextStrokeTransparency = 0.1
+	title.Font = Enum.Font.FredokaOne
+	title.TextScaled = true
+	title.Parent = bb
+
+	local barBg = Instance.new("Frame")
+	barBg.Name = "BarBg"
+	barBg.Size = UDim2.new(0.92, 0, 0, 10)
+	barBg.Position = UDim2.new(0.04, 0, 0, 24)
+	barBg.BackgroundColor3 = Color3.fromRGB(14, 24, 32)
+	barBg.BorderSizePixel = 0
+	barBg.Parent = bb
+	local c1 = Instance.new("UICorner")
+	c1.CornerRadius = UDim.new(0, 5)
+	c1.Parent = barBg
+
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.Size = UDim2.new(1, 0, 1, 0)
+	fill.BackgroundColor3 = Color3.fromRGB(65, 245, 225)
+	fill.BorderSizePixel = 0
+	fill.Parent = barBg
+	local c2 = Instance.new("UICorner")
+	c2.CornerRadius = UDim.new(0, 5)
+	c2.Parent = fill
+
+	model.PrimaryPart = body
+	model.Parent = monstersFolder
+	activeMobEntries[model] = {
+		Model = model,
+		IsBoss = false,
+		IsProbeBot = true,
+		BaseX = x,
+		BaseZ = z,
+		Phase = math.random() * 6.28,
+		Scale = 1.0,
+		Body = body,
+		Ring = ring,
+		Eye = eye,
+		Antenna = antenna,
+		Tip = tip,
+	}
+
+	model.Destroying:Connect(function()
+		activeMobEntries[model] = nil
+	end)
+	return model
+end
+
 local function spawnRandomMonster()
 	local zCfg = MONSTER_ZONES[math.random(1, #MONSTER_ZONES)]
 	local x, z = 460, -70
@@ -323,31 +410,40 @@ local function damageMonster(monsterModel, player, damage, hitPos)
 		local reward = math.floor((monsterModel:GetAttribute("Reward") or 60) * mult)
 
 		if isBoss then
+			local rewardedSet = {}
 			for contributor, _ in pairs(bossContributors) do
 				if contributor and contributor.Parent == Players then
+					rewardedSet[contributor] = true
 					PlayerState.AddCredits(contributor, reward, pos, "CORE-GOLEM STABILIZED + HQ TROPHY!")
 					PlayerState.RecordSlime(contributor)
 					PlayerState.RecordBossVictory(contributor)
 				end
 			end
-			if player and not bossContributors[player] then
+			if player and not rewardedSet[player] then
+				rewardedSet[player] = true
 				PlayerState.AddCredits(player, reward, pos, "CORE-GOLEM STABILIZED + HQ TROPHY!")
 				PlayerState.RecordBossVictory(player)
 			end
 			bossContributors = {}
 			activeBoss = nil
-			BossAlert:FireAllClients("Defeated", { Winner = player and player.Name or "V.S.A. Crew" })
+			for _, p in ipairs(Players:GetPlayers()) do
+				BossAlert:FireClient(p, "Defeated", {
+					Winner = player and player.Name or "V.S.A. Crew",
+					Contributed = rewardedSet[p] == true,
+				})
+			end
 			fireNearbyFX(pos, 450, "MeteorBurst", { Position = pos, Color = Color3.fromRGB(255, 165, 55), Size = 28 })
 			if CombatBridge.ActivateOrbitalBeacon then
 				CombatBridge.ActivateOrbitalBeacon(180)
 			end
 		else
-			local reason = mult > 1 and "Probe-Bot Cleared (2x!)" or "Monster Cleared!"
+			local isInvasion = monsterModel:GetAttribute("IsInvasion") == true
+			local reason = isInvasion and "Probe-Bot Cleared (2x!)" or (mult > 1 and "Monster Cleared (2x!)" or "Monster Cleared!")
 			if player then
 				PlayerState.AddCredits(player, reward, pos, reason)
 				PlayerState.RecordSlime(player)
 			end
-			if CombatBridge.AlienJammerActive and CombatBridge.OnInvasionKill then
+			if isInvasion and CombatBridge.AlienJammerActive and CombatBridge.OnInvasionKill then
 				CombatBridge.OnInvasionKill(player)
 			end
 			fireNearbyFX(pos, 260, "MeteorBurst", { Position = pos, Color = eyeColor, Size = 10 })
@@ -361,10 +457,12 @@ CombatBridge.DamageSlime = damageMonster
 
 local lastMeteorBlasterHint = {}
 local lastShotTime = {}
+local lastPvpBounce = {}
 
 Players.PlayerRemoving:Connect(function(player)
 	lastShotTime[player] = nil
 	lastMeteorBlasterHint[player] = nil
+	lastPvpBounce[player] = nil
 	bossContributors[player] = nil
 end)
 
@@ -383,8 +481,9 @@ local function fireVolley(player, shots, cfg)
 	rayParams.FilterType = Enum.RaycastFilterType.Exclude
 	local ignore = {}
 	if player.Character then table.insert(ignore, player.Character) end
-	local profile = PlayerState.Get(player)
-	if profile and profile.ActiveVehicle then table.insert(ignore, profile.ActiveVehicle) end
+	-- Exclude ALL PlayerVehicles so co-op Passengers shooting from a parent's cab NEVER hit the roof/windshield!
+	local vehiclesFolder = workspace:FindFirstChild("PlayerVehicles")
+	if vehiclesFolder then table.insert(ignore, vehiclesFolder) end
 	local dogsFolder = workspace:FindFirstChild("NeighborhoodDogs")
 	if dogsFolder then table.insert(ignore, dogsFolder) end
 	rayParams.FilterDescendantsInstances = ignore
@@ -422,20 +521,28 @@ local function fireVolley(player, shots, cfg)
 						damageMonster(model, player, damage, endPos)
 						hitSomething = true
 					elseif model and meteorsFolder and model.Parent == meteorsFolder then
-						-- Friendly feedback: Blasters cannot mine meteors!
+						-- Friendly feedback: Blasters cannot mine Star-Ore!
 						local now = os.clock()
 						if not lastMeteorBlasterHint[player] or (now - lastMeteorBlasterHint[player]) > 3.5 then
 							lastMeteorBlasterHint[player] = now
-							ShopAction:FireClient(player, "Toast", "🫧 Blasters are for Monsters & Bosses! Use your Drill or Vehicle Plow to mine meteors!")
+							ShopAction:FireClient(player, "Toast", "🫧 Blasters are for Probe-Bots, Monsters & Bosses! Use your Drill or Rover Plow for Star-Ore!")
 						end
 					elseif model and Players:GetPlayerFromCharacter(model) then
 						local otherPlr = Players:GetPlayerFromCharacter(model)
-						if otherPlr and otherPlr ~= player then
-							local hrp = model:FindFirstChild("HumanoidRootPart")
-							if hrp then
-								hrp.AssemblyLinearVelocity = hrp.AssemblyLinearVelocity + Vector3.new(0, 40, 0)
+						local otherHum = model:FindFirstChildOfClass("Humanoid")
+						local hrp = model:FindFirstChild("HumanoidRootPart")
+						-- Playful friendly-fire hop: NEVER launch seated vehicles or fling over map walls in Zero-G!
+						if otherPlr and otherPlr ~= player and hrp and otherHum and not otherHum.SeatPart then
+							local now = os.clock()
+							if not lastPvpBounce[otherPlr] or (now - lastPvpBounce[otherPlr]) >= 1.5 then
+								lastPvpBounce[otherPlr] = now
+								local zeroG = workspace:GetAttribute("ZeroGQuakeActive") == true
+								local boostY = zeroG and 22 or 36
+								local maxY = zeroG and 38 or 65
+								local curV = hrp.AssemblyLinearVelocity
+								hrp.AssemblyLinearVelocity = Vector3.new(curV.X, math.min(maxY, math.max(0, curV.Y) + boostY), curV.Z)
+								fireNearbyFX(endPos, 180, "MeteorBurst", { Position = endPos, Color = color, Size = 5 })
 							end
-							fireNearbyFX(endPos, 180, "MeteorBurst", { Position = endPos, Color = color, Size = 5 })
 							hitSomething = true
 						end
 					end
@@ -516,87 +623,122 @@ FireBlaster.OnServerEvent:Connect(function(player, aimPos)
 	})
 end)
 
--- Cached 20Hz BulkMoveTo Monster Animation Loop (zero FindFirstChild, 3x lower bandwidth!)
+-- Cached 15Hz Distance-Culled BulkMoveTo Animation Loop (Boss + Probe-Bots + nearby Monsters!)
 local elapsed = 0
 local stepAccum = 0
 RunService.Heartbeat:Connect(function(dt)
 	elapsed += dt
 	stepAccum += dt
-	if stepAccum < 0.05 then return end
+	if stepAccum < 0.066 then return end
 	stepAccum = 0
+
+	-- Gather player positions once for 240-stud distance culling on ambient monsters
+	local playerPositions = {}
+	for _, p in ipairs(Players:GetPlayers()) do
+		local hrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+		if hrp then
+			table.insert(playerPositions, hrp.Position)
+		end
+	end
 
 	local parts, cframes = {}, {}
 	for mob, e in pairs(activeMobEntries) do
 		if mob.Parent and e.Body and not mob:GetAttribute("Defeated") then
 			local bx = e.BaseX
 			local bz = e.BaseZ
-			local phase = e.Phase
-			local s = e.Scale
 			local isBoss = e.IsBoss
+			local isProbe = e.IsProbeBot
 
-			local wanderR = isBoss and 26 or 14
-			local spd = isBoss and 0.55 or 1.15
-			local x = bx + math.sin(elapsed * spd + phase) * wanderR
-			local z = bz + math.cos(elapsed * spd * 0.82 + phase) * wanderR
-			local groundY = GameConfig.GetGroundY(x, z)
-			local dx = math.cos(elapsed * spd + phase)
-			local dz = -math.sin(elapsed * spd * 0.82 + phase)
+			-- Always animate Boss & active Probe-Bots; skip distant ambient mobs (>240 studs from all players)
+			local shouldAnimate = isBoss or isProbe
+			if not shouldAnimate then
+				for _, pPos in ipairs(playerPositions) do
+					local ddx = pPos.X - bx
+					local ddz = pPos.Z - bz
+					if (ddx * ddx + ddz * ddz) <= 57600 then -- 240^2
+						shouldAnimate = true
+						break
+					end
+				end
+			end
 
-			if isBoss then
-				local stomp = math.abs(math.sin(elapsed * 2.6)) * 1.6
-				local lean = math.sin(elapsed * 2.6) * math.rad(5)
-				local pos = Vector3.new(x, groundY + 12.0 + stomp, z)
-				local cf = CFrame.lookAt(pos, pos + Vector3.new(dx, 0, dz)) * CFrame.Angles(0, 0, lean)
+			if shouldAnimate then
+				local phase = e.Phase
+				local s = e.Scale
 
-				local swing = math.sin(elapsed * 2.6) * math.rad(26)
-				local aLCF = cf * CFrame.new(-7.4, 2.0, -0.5) * CFrame.Angles(swing, 0, math.rad(12))
-				local aRCF = cf * CFrame.new( 7.4, 2.0, -0.5) * CFrame.Angles(-swing, 0, math.rad(-12))
+				local wanderR = isBoss and 26 or (isProbe and 18 or 14)
+				local spd = isBoss and 0.55 or (isProbe and 1.35 or 1.15)
+				local x = bx + math.sin(elapsed * spd + phase) * wanderR
+				local z = bz + math.cos(elapsed * spd * 0.82 + phase) * wanderR
+				local groundY = GameConfig.GetGroundY(x, z)
+				local dx = math.cos(elapsed * spd + phase)
+				local dz = -math.sin(elapsed * spd * 0.82 + phase)
 
-				table.insert(parts, e.Body);      table.insert(cframes, cf)
-				table.insert(parts, e.Head);      table.insert(cframes, cf * CFrame.new(0, 9.2, -1.0))
-				table.insert(parts, e.EyeL);      table.insert(cframes, cf * CFrame.new(-1.8, 9.8, -4.5) * CFrame.Angles(0, 0, math.rad(-14)))
-				table.insert(parts, e.EyeR);      table.insert(cframes, cf * CFrame.new( 1.8, 9.8, -4.5) * CFrame.Angles(0, 0, math.rad( 14)))
-				table.insert(parts, e.Jaw);       table.insert(cframes, cf * CFrame.new(0, 7.2, -4.3))
-				table.insert(parts, e.HornL);     table.insert(cframes, cf * CFrame.new(-3.8, 13.5, -1.2) * CFrame.Angles(math.rad(-20), 0, math.rad(28)))
-				table.insert(parts, e.HornR);     table.insert(cframes, cf * CFrame.new( 3.8, 13.5, -1.2) * CFrame.Angles(math.rad(-20), 0, math.rad(-28)))
-				table.insert(parts, e.Spine1);    table.insert(cframes, cf * CFrame.new(0, 5.5, 4.6) * CFrame.Angles(math.rad(-35), 0, 0))
-				table.insert(parts, e.Spine2);    table.insert(cframes, cf * CFrame.new(0, 0.5, 4.8) * CFrame.Angles(math.rad(-45), 0, 0))
-				table.insert(parts, e.MagmaCore); table.insert(cframes, cf * CFrame.new(0, 1.0, -4.2))
-				table.insert(parts, e.ArmL);      table.insert(cframes, aLCF)
-				table.insert(parts, e.ArmR);      table.insert(cframes, aRCF)
-				table.insert(parts, e.ClawL);     table.insert(cframes, aLCF * CFrame.new(0, -6.4, -0.8))
-				table.insert(parts, e.ClawR);     table.insert(cframes, aRCF * CFrame.new(0, -6.4, -0.8))
-				table.insert(parts, e.LegL);      table.insert(cframes, cf * CFrame.new(-3.2, -8.5, 0) * CFrame.Angles(-swing * 0.7, 0, 0))
-				table.insert(parts, e.LegR);      table.insert(cframes, cf * CFrame.new( 3.2, -8.5, 0) * CFrame.Angles( swing * 0.7, 0, 0))
-				table.insert(parts, e.SkyBeacon); table.insert(cframes, CFrame.new(x, groundY + 135, z) * CFrame.Angles(0, 0, math.rad(90)))
-			else
-				local skitter = math.sin(elapsed * 8.5 + phase)
-				local bob = math.abs(skitter) * (0.45 * s)
-				local pos = Vector3.new(x, groundY + 2.6 * s + bob, z)
-				local cf = CFrame.lookAt(pos, pos + Vector3.new(dx, 0, dz)) * CFrame.Angles(0, 0, skitter * math.rad(6))
+				if isBoss then
+					local stomp = math.abs(math.sin(elapsed * 2.6)) * 1.6
+					local lean = math.sin(elapsed * 2.6) * math.rad(5)
+					local pos = Vector3.new(x, groundY + 12.0 + stomp, z)
+					local cf = CFrame.lookAt(pos, pos + Vector3.new(dx, 0, dz)) * CFrame.Angles(0, 0, lean)
 
-				table.insert(parts, e.Body);   table.insert(cframes, cf)
-				table.insert(parts, e.Head);   table.insert(cframes, cf * CFrame.new(0, 0.55 * s, -3.2 * s))
-				table.insert(parts, e.EyeL);   table.insert(cframes, cf * CFrame.new(-0.85 * s, 0.9 * s, -4.7 * s) * CFrame.Angles(0, 0, math.rad(-16)))
-				table.insert(parts, e.EyeR);   table.insert(cframes, cf * CFrame.new( 0.85 * s, 0.9 * s, -4.7 * s) * CFrame.Angles(0, 0, math.rad( 16)))
-				table.insert(parts, e.Jaw);    table.insert(cframes, cf * CFrame.new(0, -0.2 * s, -4.65 * s))
-				table.insert(parts, e.HornL);  table.insert(cframes, cf * CFrame.new(-1.4 * s, 2.2 * s, -3.0 * s) * CFrame.Angles(math.rad(-25), 0, math.rad(30)))
-				table.insert(parts, e.HornR);  table.insert(cframes, cf * CFrame.new( 1.4 * s, 2.2 * s, -3.0 * s) * CFrame.Angles(math.rad(-25), 0, math.rad(-30)))
-				table.insert(parts, e.Spine1); table.insert(cframes, cf * CFrame.new(0, 1.9 * s, -0.4 * s) * CFrame.Angles(math.rad(-22), 0, 0))
-				table.insert(parts, e.Spine2); table.insert(cframes, cf * CFrame.new(0, 1.7 * s,  1.6 * s) * CFrame.Angles(math.rad(-32), 0, 0))
+					local swing = math.sin(elapsed * 2.6) * math.rad(26)
+					local aLCF = cf * CFrame.new(-7.4, 2.0, -0.5) * CFrame.Angles(swing, 0, math.rad(12))
+					local aRCF = cf * CFrame.new( 7.4, 2.0, -0.5) * CFrame.Angles(-swing, 0, math.rad(-12))
 
-				local legOffsets = {
-					{ -2.4 * s, -1.1 * s, -1.6 * s,  1 },
-					{  2.4 * s, -1.1 * s, -1.6 * s, -1 },
-					{ -2.4 * s, -1.1 * s,  1.6 * s, -1 },
-					{  2.4 * s, -1.1 * s,  1.6 * s,  1 },
-				}
-				for i, lo in ipairs(legOffsets) do
-					local leg = e.Legs[i]
-					if leg then
-						local sideSign = lo[1] < 0 and 1 or -1
-						table.insert(parts, leg)
-						table.insert(cframes, cf * CFrame.new(lo[1], lo[2], lo[3]) * CFrame.Angles(skitter * lo[4] * math.rad(28), 0, sideSign * math.rad(24)))
+					table.insert(parts, e.Body);      table.insert(cframes, cf)
+					table.insert(parts, e.Head);      table.insert(cframes, cf * CFrame.new(0, 9.2, -1.0))
+					table.insert(parts, e.EyeL);      table.insert(cframes, cf * CFrame.new(-1.8, 9.8, -4.5) * CFrame.Angles(0, 0, math.rad(-14)))
+					table.insert(parts, e.EyeR);      table.insert(cframes, cf * CFrame.new( 1.8, 9.8, -4.5) * CFrame.Angles(0, 0, math.rad( 14)))
+					table.insert(parts, e.Jaw);       table.insert(cframes, cf * CFrame.new(0, 7.2, -4.3))
+					table.insert(parts, e.HornL);     table.insert(cframes, cf * CFrame.new(-3.8, 13.5, -1.2) * CFrame.Angles(math.rad(-20), 0, math.rad(28)))
+					table.insert(parts, e.HornR);     table.insert(cframes, cf * CFrame.new( 3.8, 13.5, -1.2) * CFrame.Angles(math.rad(-20), 0, math.rad(-28)))
+					table.insert(parts, e.Spine1);    table.insert(cframes, cf * CFrame.new(0, 5.5, 4.6) * CFrame.Angles(math.rad(-35), 0, 0))
+					table.insert(parts, e.Spine2);    table.insert(cframes, cf * CFrame.new(0, 0.5, 4.8) * CFrame.Angles(math.rad(-45), 0, 0))
+					table.insert(parts, e.MagmaCore); table.insert(cframes, cf * CFrame.new(0, 1.0, -4.2))
+					table.insert(parts, e.ArmL);      table.insert(cframes, aLCF)
+					table.insert(parts, e.ArmR);      table.insert(cframes, aRCF)
+					table.insert(parts, e.ClawL);     table.insert(cframes, aLCF * CFrame.new(0, -6.4, -0.8))
+					table.insert(parts, e.ClawR);     table.insert(cframes, aRCF * CFrame.new(0, -6.4, -0.8))
+					table.insert(parts, e.LegL);      table.insert(cframes, cf * CFrame.new(-3.2, -8.5, 0) * CFrame.Angles(-swing * 0.7, 0, 0))
+					table.insert(parts, e.LegR);      table.insert(cframes, cf * CFrame.new( 3.2, -8.5, 0) * CFrame.Angles( swing * 0.7, 0, 0))
+					table.insert(parts, e.SkyBeacon); table.insert(cframes, CFrame.new(x, groundY + 135, z) * CFrame.Angles(0, 0, math.rad(90)))
+				elseif isProbe then
+					local hover = math.sin(elapsed * 3.8 + phase) * 1.4
+					local pos = Vector3.new(x, groundY + 6.5 + hover, z)
+					local cf = CFrame.lookAt(pos, pos + Vector3.new(dx, 0, dz))
+					table.insert(parts, e.Body);    table.insert(cframes, cf)
+					table.insert(parts, e.Ring);    table.insert(cframes, cf * CFrame.Angles(0, elapsed * 2.5, math.rad(90)))
+					table.insert(parts, e.Eye);     table.insert(cframes, cf * CFrame.new(0, 0.1, -2.0))
+					table.insert(parts, e.Antenna); table.insert(cframes, cf * CFrame.new(0, 3.1, 0))
+					table.insert(parts, e.Tip);     table.insert(cframes, cf * CFrame.new(0, 4.6, 0))
+				else
+					local skitter = math.sin(elapsed * 8.5 + phase)
+					local bob = math.abs(skitter) * (0.45 * s)
+					local pos = Vector3.new(x, groundY + 2.6 * s + bob, z)
+					local cf = CFrame.lookAt(pos, pos + Vector3.new(dx, 0, dz)) * CFrame.Angles(0, 0, skitter * math.rad(6))
+
+					table.insert(parts, e.Body);   table.insert(cframes, cf)
+					table.insert(parts, e.Head);   table.insert(cframes, cf * CFrame.new(0, 0.55 * s, -3.2 * s))
+					table.insert(parts, e.EyeL);   table.insert(cframes, cf * CFrame.new(-0.85 * s, 0.9 * s, -4.7 * s) * CFrame.Angles(0, 0, math.rad(-16)))
+					table.insert(parts, e.EyeR);   table.insert(cframes, cf * CFrame.new( 0.85 * s, 0.9 * s, -4.7 * s) * CFrame.Angles(0, 0, math.rad( 16)))
+					table.insert(parts, e.Jaw);    table.insert(cframes, cf * CFrame.new(0, -0.2 * s, -4.65 * s))
+					table.insert(parts, e.HornL);  table.insert(cframes, cf * CFrame.new(-1.4 * s, 2.2 * s, -3.0 * s) * CFrame.Angles(math.rad(-25), 0, math.rad(30)))
+					table.insert(parts, e.HornR);  table.insert(cframes, cf * CFrame.new( 1.4 * s, 2.2 * s, -3.0 * s) * CFrame.Angles(math.rad(-25), 0, math.rad(-30)))
+					table.insert(parts, e.Spine1); table.insert(cframes, cf * CFrame.new(0, 1.9 * s, -0.4 * s) * CFrame.Angles(math.rad(-22), 0, 0))
+					table.insert(parts, e.Spine2); table.insert(cframes, cf * CFrame.new(0, 1.7 * s,  1.6 * s) * CFrame.Angles(math.rad(-32), 0, 0))
+
+					local legOffsets = {
+						{ -2.4 * s, -1.1 * s, -1.6 * s,  1 },
+						{  2.4 * s, -1.1 * s, -1.6 * s, -1 },
+						{ -2.4 * s, -1.1 * s,  1.6 * s, -1 },
+						{  2.4 * s, -1.1 * s,  1.6 * s,  1 },
+					}
+					for i, lo in ipairs(legOffsets) do
+						local leg = e.Legs[i]
+						if leg then
+							local sideSign = lo[1] < 0 and 1 or -1
+							table.insert(parts, leg)
+							table.insert(cframes, cf * CFrame.new(lo[1], lo[2], lo[3]) * CFrame.Angles(skitter * lo[4] * math.rad(28), 0, sideSign * math.rad(24)))
+						end
 					end
 				end
 			end
@@ -617,7 +759,7 @@ task.spawn(function()
 		task.wait(4.5)
 		local count = 0
 		for _, m in ipairs(monstersFolder:GetChildren()) do
-			if not m:GetAttribute("IsBoss") then count += 1 end
+			if not m:GetAttribute("IsBoss") and not m:GetAttribute("IsInvasion") then count += 1 end
 		end
 		if count < GameConfig.MaxActiveMonsters then
 			spawnRandomMonster()
@@ -625,50 +767,65 @@ task.spawn(function()
 	end
 end)
 
--- WorldEventManager hook: Alien UFO Invasion wave (tracks live Mothership position!)
+-- WorldEventManager hook: Alien Probe-Bot Invasion wave (drops actual hovering Probe-Bots right near the UFO!)
 CombatBridge.SpawnInvasionWave = function(count, getUfoPos)
-	local INVASION_CAP = 22
+	local INVASION_CAP = 24
 	task.spawn(function()
-		for _ = 1, (count or 10) do
+		for _ = 1, (count or 8) do
+			-- Stop immediately if the Signal Jammer was already shattered or ended!
+			if not CombatBridge.AlienJammerActive then break end
+
 			local nonBoss = {}
 			for _, m in ipairs(monstersFolder:GetChildren()) do
-				if not m:GetAttribute("IsBoss") then
+				if not m:GetAttribute("IsBoss") and not m:GetAttribute("IsInvasion") then
 					table.insert(nonBoss, m)
 				end
 			end
-			if #nonBoss >= INVASION_CAP then
+			if #monstersFolder:GetChildren() >= INVASION_CAP and #nonBoss > 0 then
 				nonBoss[1]:Destroy()
 			end
-			local zCfg = MONSTER_ZONES[math.random(1, #MONSTER_ZONES)]
-			local x, z = 460, -70
-			for _ = 1, 10 do
-				local tx = math.random(zCfg.MinX, zCfg.MaxX)
-				local tz = math.random(zCfg.MinZ, zCfg.MaxZ)
+
+			local liveUfo = type(getUfoPos) == "function" and getUfoPos() or getUfoPos
+			local ufoX = typeof(liveUfo) == "Vector3" and liveUfo.X or 0
+			local ufoZ = typeof(liveUfo) == "Vector3" and liveUfo.Z or -30
+
+			-- Drop Probe-Bots close to the UFO's path (accessible on foot & by Rover!)
+			local x, z = -220, 40
+			local found = false
+			for _ = 1, 14 do
+				local tx = math.clamp(math.floor(ufoX + math.random(-95, 95)), -480, 480)
+				local tz = math.clamp(math.floor(ufoZ + math.random(-95, 95)), -260, 260)
 				if isMonsterSpotClear(tx, tz) then
 					x, z = tx, tz
+					found = true
 					break
 				end
 			end
-			local landPos = Vector3.new(x, GameConfig.GetGroundY(x, z) + 3, z)
-			local liveUfo = type(getUfoPos) == "function" and getUfoPos() or getUfoPos
+			if not found then
+				local fallbacks = { { -220, 45 }, { 220, 45 }, { -195, -95 }, { 195, -95 }, { 0, 190 }, { -210, 185 } }
+				local pick = fallbacks[math.random(1, #fallbacks)]
+				x, z = pick[1], pick[2]
+			end
+
+			local landPos = Vector3.new(x, GameConfig.GetGroundY(x, z) + 5, z)
 			local beamFrom = typeof(liveUfo) == "Vector3" and liveUfo or Vector3.new(x, 145, z)
-			fireNearbyFX(landPos, 450, "LaserBeam", {
+			fireNearbyFX(landPos, 480, "LaserBeam", {
 				From = beamFrom,
 				To = landPos,
-				Color = Color3.fromRGB(95, 255, 80),
+				Color = Color3.fromRGB(65, 245, 225),
 			})
-			fireNearbyFX(landPos, 350, "ImpactRing", {
+			fireNearbyFX(landPos, 380, "ImpactRing", {
 				Position = landPos,
-				Color = Color3.fromRGB(95, 255, 80),
+				Color = Color3.fromRGB(65, 245, 225),
 				Size = 16,
 			})
-			createMonsterModel(zCfg, x, z, false)
-			task.wait(0.85)
+			createProbeBotModel(x, z)
+			task.wait(0.75)
 		end
 	end)
 end
 
--- WorldEventManager hook: Spawn the Obsidian Dread Titan Boss at Nibley Park!
+-- WorldEventManager hook: Spawn the Seismic Core-Golem Boss at Nibley Park!
 -- Uses median server DPS (so 1 AFK endgame player doesn't ruin solo fights for new players!).
 CombatBridge.SpawnDreadBoss = function()
 	if activeBoss and activeBoss.Parent then
@@ -703,18 +860,19 @@ CombatBridge.SpawnDreadBoss = function()
 	activeBossMaxHP = bossHP
 
 	activeBoss = createMonsterModel({
-		Name = "OBSIDIAN DREAD TITAN",
+		Name = BOSS_DISPLAY_NAME,
 		HP = bossHP,
 		Reward = bossReward,
 		ArmorColor = Color3.fromRGB(22, 18, 26),
 		SpikeColor = Color3.fromRGB(95, 24, 24),
-		EyeColor = Color3.fromRGB(255, 40, 30),
+		EyeColor = Color3.fromRGB(255, 65, 30),
 	}, 475, -75, true)
 
 	BossAlert:FireAllClients("Spawned", {
-		Name = "OBSIDIAN DREAD TITAN",
+		Name = BOSS_DISPLAY_NAME,
 		HP = bossHP,
 		MaxHP = bossHP,
+		Remaining = CombatBridge.BossRemaining or 180,
 		Location = "Nibley Park (East)",
 	})
 	return activeBoss
@@ -734,9 +892,10 @@ end
 CombatBridge.SendBossStatusTo = function(player)
 	if activeBoss and activeBoss.Parent and not activeBoss:GetAttribute("Defeated") then
 		BossAlert:FireClient(player, "Spawned", {
-			Name = activeBoss:GetAttribute("DisplayName") or "OBSIDIAN DREAD TITAN",
+			Name = activeBoss:GetAttribute("DisplayName") or BOSS_DISPLAY_NAME,
 			HP = math.max(0, math.ceil(activeBoss:GetAttribute("Health") or 0)),
 			MaxHP = activeBossMaxHP,
+			Remaining = CombatBridge.BossRemaining or 180,
 			Location = "Nibley Park (East)",
 		})
 	end

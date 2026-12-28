@@ -146,10 +146,11 @@ def make_part(
     transparency=0.0,
     cls_name="Part",
 ):
+    cast_shadow = not (transparency > 0.5 or material == "Neon" or (size[1] <= 0.45 and shape == "Block"))
     props = [
         f'<bool name="Anchored">{"true" if anchored else "false"}</bool>',
         f'<bool name="CanCollide">{"true" if can_collide else "false"}</bool>',
-        f'<bool name="CastShadow">{"false" if transparency > 0.5 else "true"}</bool>',
+        f'<bool name="CastShadow">{"true" if cast_shadow else "false"}</bool>',
         cframe_matrix(pos[0], pos[1], pos[2], rot[0], rot[1], rot[2]),
         f'<Color3uint8 name="Color3uint8">{color3uint8(*rgb)}</Color3uint8>',
         f'<token name="Material">{MAT[material]}</token>',
@@ -651,7 +652,7 @@ def build_glendale_map(workspace_node):
     hq = gmap.add(make_folder("BrandBlvdHQ"))
     hq.add(make_part("HQ_PlazaPad", (0, 0.18, 40), (300, 0.3, 160), (226, 222, 212), material="Concrete"))
     hq.add(make_part("HQ_CenterCircle", (0, 0.34, 40), (0.15, 58, 58), (28, 42, 64), material="SmoothPlastic", shape="Cylinder", rot=(0, 0, 90)))
-    hq.add(make_part("HQ_GlowRing", (0, 0.37, 40), (0.12, 62, 62), (36, 188, 178), material="Neon", shape="Cylinder", rot=(0, 0, 90), can_collide=False))
+    hq.add(make_part("HQ_GlowRing", (0, 0.33, 40), (0.12, 62, 62), (36, 188, 178), material="Neon", shape="Cylinder", rot=(0, 0, 90), can_collide=False))
     # Mid-Century Atomic Starburst Emblem inlaid into HQ Center Circle!
     for star_rot in (0, 45, 90, 135):
         hq.add(make_part(f"HQ_StarRay_{star_rot}", (0, 0.43, 40), (38, 0.08, 2.2), (245, 190, 65), material="Neon", rot=(0, star_rot, 0), can_collide=False))
@@ -669,19 +670,19 @@ def build_glendale_map(workspace_node):
         hq.add(make_part(f"HQ_BayPillar_{bx}", (bx, 11, -2), (3.2, 22, 3.2), (195, 206, 218), material="Metal"))
         hq.add(make_part(f"HQ_BayLight_{bx}", (bx, 11, -0.3), (0.8, 18, 0.6), (36, 205, 195), material="Neon", can_collide=False))
 
-    # Sweeping White Googie Parabolic Roof Arches over the Mission Control Hangar!
-    for arch_idx, ax in enumerate((-26.5, 0, 26.5)):
-        hq.add(make_part(f"HQ_GoogieArchTop_{arch_idx}", (ax, 33.5, -16), (22, 2.0, 28), (248, 244, 236), material="SmoothPlastic"))
-        hq.add(make_part(f"HQ_GoogieArchL_{arch_idx}", (ax - 13.5, 29.8, -16), (9.5, 2.0, 28), (248, 244, 236), material="SmoothPlastic", rot=(0, 0, 32)))
-        hq.add(make_part(f"HQ_GoogieArchR_{arch_idx}", (ax + 13.5, 29.8, -16), (9.5, 2.0, 28), (248, 244, 236), material="SmoothPlastic", rot=(0, 0, -32)))
-        hq.add(make_part(f"HQ_ArchGlass_{arch_idx}", (ax, 29.6, -2.5), (21, 5.2, 0.8), (120, 215, 225), material="Glass", transparency=0.35, can_collide=False))
+    # Sweeping White Googie Parabolic Roof Arches over the Mission Control Hangar (clean non-intersecting bays!)
+    for arch_idx, ax in enumerate((-29.0, 0.0, 29.0)):
+        hq.add(make_part(f"HQ_GoogieArchTop_{arch_idx}", (ax, 33.5, -16), (18.0, 2.0, 28), (248, 244, 236), material="SmoothPlastic"))
+        hq.add(make_part(f"HQ_GoogieArchL_{arch_idx}", (ax - 10.6, 29.8, -16), (7.4, 2.0, 28), (248, 244, 236), material="SmoothPlastic", rot=(0, 0, 32)))
+        hq.add(make_part(f"HQ_GoogieArchR_{arch_idx}", (ax + 10.6, 29.8, -16), (7.4, 2.0, 28), (248, 244, 236), material="SmoothPlastic", rot=(0, 0, -32)))
+        hq.add(make_part(f"HQ_ArchGlass_{arch_idx}", (ax, 30.45, -2.5), (17.0, 4.1, 0.8), (120, 215, 225), material="Glass", transparency=0.35, can_collide=False))
 
-    # Iconic Rooftop JPL Deep-Space Radar Dish Tower (animated gently by PlotManager/NPCManager!)
+    # Iconic Rooftop JPL Deep-Space Radar Dish Tower (animated smoothly by NPCManager!)
     radar = hq.add(make_folder("HQ_Radar"))
-    radar.add(make_part("RadarBase", (-26.5, 39.0, -20), (10, 10, 10), (226, 228, 234), material="Metal"))
-    radar.add(make_part("RadarCollar", (-26.5, 44.5, -20), (11.5, 1.4, 11.5), (36, 188, 178), material="Neon", can_collide=False))
-    radar.add(make_part("RadarDish", (-26.5, 50.5, -20), (2.2, 18, 18), (235, 240, 246), material="Metal", shape="Cylinder", rot=(0, 0, 58)))
-    radar.add(make_part("RadarFeed", (-21.0, 54.5, -20), (1.0, 7.5, 1.0), (245, 185, 55), material="Neon", rot=(0, 0, -32), can_collide=False))
+    radar.add(make_part("RadarBase", (-29.0, 39.0, -20), (10, 10, 10), (226, 228, 234), material="Metal"))
+    radar.add(make_part("RadarCollar", (-29.0, 44.5, -20), (11.5, 1.4, 11.5), (36, 188, 178), material="Neon", can_collide=False))
+    radar.add(make_part("RadarDish", (-29.0, 50.5, -20), (2.2, 18, 18), (235, 240, 246), material="Metal", shape="Cylinder", rot=(0, 0, 58)))
+    radar.add(make_part("RadarFeed", (-26.62, 54.32, -20), (1.0, 7.5, 1.0), (245, 185, 55), material="Neon", rot=(0, 0, -32), can_collide=False))
 
     # Glowing Googie Teal Interactive ShopPad (West side of HQ Plaza)
     shop_pad = make_part("ShopPad", (-64, 0.45, 22), (24, 0.5, 24), (36, 195, 188), material="Neon")
@@ -699,8 +700,8 @@ def build_glendale_map(workspace_node):
     hq.add(make_part("SellTrimL", (46, 11, 23.6), (0.8, 20, 0.6), (55, 235, 155), material="Neon", can_collide=False))
     hq.add(make_part("SellTrimR", (82, 11, 23.6), (0.8, 20, 0.6), (55, 235, 155), material="Neon", can_collide=False))
     sell_sign = make_part("SellSign", (64, 24, 22), (42, 8.5, 2.2), (22, 54, 68), material="SmoothPlastic")
-    add_surface_sign(sell_sign, "$ SELL METEOR ORE HERE $", bg_rgb=(22, 54, 68), text_rgb=(255, 222, 85), face="Front")
-    add_surface_sign(sell_sign, "$ SELL METEOR ORE HERE $", bg_rgb=(22, 54, 68), text_rgb=(255, 222, 85), face="Back")
+    add_surface_sign(sell_sign, "$ SELL STAR-ORE HERE $", bg_rgb=(22, 54, 68), text_rgb=(255, 222, 85), face="Front")
+    add_surface_sign(sell_sign, "$ SELL STAR-ORE HERE $", bg_rgb=(22, 54, 68), text_rgb=(255, 222, 85), face="Back")
     hq.add(sell_sign)
     hq.add(
         make_part(
@@ -730,21 +731,23 @@ def build_glendale_map(workspace_node):
         ref_plots.add(make_part(f"Plot_{idx}", (px, 0.36, pz), (34, 0.4, 30), (62, 70, 86), material="Concrete"))
         ref_plots.add(make_part(f"PlotTrim_{idx}", (px, 0.38, pz), (35.2, 0.25, 31.2), (36, 195, 188), material="Neon", can_collide=False))
 
-    # V.S.A. Rooftop Banner Sign
-    hq_sign = make_part("HQ_MainSign", (0, 39.5, -2), (82, 11.5, 2.0), (24, 38, 62), material="SmoothPlastic")
+    # V.S.A. Rooftop Banner Sign (cleanly raised on brushed-aluminum struts above the Googie arches!)
+    hq.add(make_part("HQ_SignStrutL", (-29.0, 34.9, -2.2), (1.8, 2.2, 1.8), (195, 206, 218), material="Metal"))
+    hq.add(make_part("HQ_SignStrutR", (29.0, 34.9, -2.2), (1.8, 2.2, 1.8), (195, 206, 218), material="Metal"))
+    hq_sign = make_part("HQ_MainSign", (0, 40.6, -2.0), (82, 11.5, 2.0), (24, 38, 62), material="SmoothPlastic")
     add_surface_sign(hq_sign, "VERDUGO SPACE AGENCY • BRAND BLVD HQ", bg_rgb=(24, 38, 62), text_rgb=(255, 218, 90), face="Front")
     add_surface_sign(hq_sign, "VERDUGO SPACE AGENCY • BRAND BLVD HQ", bg_rgb=(24, 38, 62), text_rgb=(255, 218, 90), face="Back")
     hq.add(hq_sign)
 
-    # V.S.A. Mission Briefing Board on North-West side of HQ Plaza
+    # V.S.A. Mission Briefing Board on North-West side of HQ Plaza (readable from both sides!)
     guide_board = make_part("HQ_GuideSign", (-68, 8.5, -16), (36, 13, 1.5), (24, 38, 62), material="SmoothPlastic", rot=(0, -18, 0))
-    add_surface_sign(
-        guide_board,
-        "V.S.A. MISSION BRIEFING:\n1. DRILL STAR-ORE -> SELL AT LAUNCH BAY (+25% IN RIDE!)\n2. UPGRADE YOUR CONTROL BAY & LAUNCH APOLLO-GLENDALE ($500K)!",
-        bg_rgb=(24, 38, 62),
-        text_rgb=(175, 245, 238),
-        face="Front",
+    briefing_text = (
+        "V.S.A. MISSION BRIEFING:\n"
+        "1. HEAD WEST FOR STAR-ORE -> SELL AT LAUNCH BAY (+25% IN ROVER!)\n"
+        "2. UPGRADE YOUR CONTROL BAY & LAUNCH APOLLO-GLENDALE ($500K)!"
     )
+    add_surface_sign(guide_board, briefing_text, bg_rgb=(24, 38, 62), text_rgb=(175, 245, 238), face="Front")
+    add_surface_sign(guide_board, briefing_text, bg_rgb=(24, 38, 62), text_rgb=(175, 245, 238), face="Back")
     hq.add(guide_board)
 
     # Mark Keppel V.S.A. Field Science Outpost (Brass Telescope + Rover Table for Dr. Maya Chen!)
@@ -753,7 +756,7 @@ def build_glendale_map(workspace_node):
     keppel_outpost.add(make_part("TableLegL", (-421, 1.1, 42), (0.6, 2.2, 3.2), (175, 185, 198), material="Metal"))
     keppel_outpost.add(make_part("TableLegR", (-415, 1.1, 42), (0.6, 2.2, 3.2), (175, 185, 198), material="Metal"))
     keppel_outpost.add(make_part("TelescopeTripod", (-412, 2.2, 46), (1.2, 4.4, 1.2), (48, 56, 70), material="Metal"))
-    keppel_outpost.add(make_part("TelescopeTube", (-412, 4.8, 45.5), (1.1, 5.2, 1.1), (225, 178, 65), material="Metal", shape="Cylinder", rot=(0, 20, 62)))
+    keppel_outpost.add(make_part("TelescopeTube", (-412, 4.8, 45.5), (5.2, 1.1, 1.1), (225, 178, 65), material="Metal", shape="Cylinder", rot=(0, 20, 28)))
 
     # Nibley Park V.S.A. Seismic Monitor Station (for Scoutmaster Gus!)
     nibley_station = hq.add(make_folder("NibleySeismicStation"))

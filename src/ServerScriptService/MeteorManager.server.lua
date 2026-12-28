@@ -36,12 +36,14 @@ end
 local EXCLUSION_BOXES = {
 	-- Brand Blvd HQ + 6 Plots
 	{ MinX = -155, MaxX = 155, MinZ = -50, MaxZ = 125 },
-	-- Mark Keppel School Buildings
+	-- Mark Keppel School Buildings & Science Outpost (Dr. Maya Chen)
 	{ MinX = -530, MaxX = -400, MinZ = -126, MaxZ = -84 }, -- MainHall
 	{ MinX = -570, MaxX = -530, MinZ = -100, MaxZ = 10 },  -- ArtsWing
-	-- Nibley Park Playgrounds & Courts
-	{ MinX = 398, MaxX = 468, MinZ = 12, MaxZ = 72 },  -- Big Playground
-	{ MinX = 500, MaxX = 560, MinZ = 15, MaxZ = 70 },  -- Tot Playground
+	{ MinX = -428, MaxX = -404, MinZ = 30, MaxZ = 54 },    -- KeppelScienceOutpost + Maya
+	-- Nibley Park Playgrounds, Courts & Seismic Station (Scoutmaster Gus)
+	{ MinX = 398, MaxX = 468, MinZ = 12, MaxZ = 72 },      -- Big Playground
+	{ MinX = 500, MaxX = 560, MinZ = 15, MaxZ = 70 },      -- Tot Playground
+	{ MinX = 380, MaxX = 402, MinZ = -62, MaxZ = -42 },    -- NibleySeismicStation + Gus
 	-- Verdugo Sign & Stunt Ramps
 	{ MinX = -32, MaxX = 32, MinZ = -445, MaxZ = -420 },
 	{ MinX = -258, MaxX = -222, MinZ = -366, MaxZ = -324 },
@@ -424,7 +426,12 @@ local function damageMeteor(meteorModel, player, damage, hitPos, yieldMult)
 			pieceCarry[player] = 0
 		end
 		local totalFinalPieces = earnedPieces + bonusPieces
-		local label = eventMult > 1 and (cfg.Name .. " Shattered (2x Value!)") or (cfg.Name .. " Shattered!")
+		local multTag = ""
+		if eventMult > 1 then
+			local mStr = string.format("%.1f", eventMult):gsub("%.0$", "")
+			multTag = " (" .. mStr .. "x Value!)"
+		end
+		local label = cfg.Name .. " Shattered" .. multTag .. "!"
 		if player then
 			PlayerState.AddMeteorPieces(player, totalFinalPieces, pieceValue, pos, label)
 			PlayerState.RecordMeteor(player)

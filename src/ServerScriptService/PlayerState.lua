@@ -130,21 +130,44 @@ function PlayerState.GetPlotSellMult(player)
 	return cfg and cfg.Mult or 1.0
 end
 
+function PlayerState.GetBasePlotCashPerSec(player)
+	local p = profiles[player]
+	if not p or p.PlotDropperLevel <= 0 then return 0 end
+	local dropCfg = GameConfig.PlotDroppers[p.PlotDropperLevel]
+	if not dropCfg then return 0 end
+	local droneMult = 1.0
+	if p.PlotDroneLevel > 0 then
+		local dCfg = GameConfig.PlotDrones[p.PlotDroneLevel]
+		if dCfg then droneMult = dCfg.DropperBoost end
+	end
+	local rebirthMult = GameConfig.GetRebirthCashMult(p.Rebirths)
+	return math.floor(dropCfg.CashPerSec * droneMult * rebirthMult)
+end
+
 function PlayerState.GetPlotCashPerSec(player)
 	local p = profiles[player]
 	if not p or p.PlotDropperLevel <= 0 then return 0 end
 	local dropCfg = GameConfig.PlotDroppers[p.PlotDropperLevel]
 	if not dropCfg then return 0 end
-	-- During Alien Signal Jammer, Orbiting Drones enter Sleep Mode (1.0x boost) until players pop the Probe-Bots!
+	-- During Alien Signal Jammer, Sputnik Drones enter Sleep Mode (1.0x boost) until players pop the Probe-Bots!
 	local droneMult = 1.0
 	if p.PlotDroneLevel > 0 and not CombatBridge.AlienJammerActive then
 		local dCfg = GameConfig.PlotDrones[p.PlotDroneLevel]
 		if dCfg then droneMult = dCfg.DropperBoost end
 	end
-	-- Clear-Sky Telemetry Surge (reward for defeating the Alien Jammer!) doubles passive HQ Vault output!
+	-- Clear-Sky Telemetry Surge (reward for defeating the Alien Jammer!) doubles passive Bay Vault output!
 	local telemetryMult = (os.clock() < (CombatBridge.ClearSkyTelemetryUntil or 0)) and 2.0 or 1.0
 	local rebirthMult = GameConfig.GetRebirthCashMult(p.Rebirths)
 	return math.floor(dropCfg.CashPerSec * droneMult * telemetryMult * rebirthMult)
+end
+
+function PlayerState.GetWalkSpeed(player)
+	local p = profiles[player]
+	local base = 20 * GameConfig.GetRebirthSpeedBonus(p and p.Rebirths or 0)
+	if workspace:GetAttribute("OrbitalBeaconActive") == true then
+		base = base * 1.30
+	end
+	return math.floor(base)
 end
 
 function PlayerState.GrantHappyPupBuff(player)
@@ -259,9 +282,9 @@ function PlayerState.SyncAttributes(player)
 	if ls then
 		local c = ls:FindFirstChild("Cash")
 		if c and c.Value ~= p.Cash then c.Value = p.Cash end
-		local r = ls:FindFirstChild("Rebirths")
+		local r = ls:FindFirstChild("Flights") or ls:FindFirstChild("Rebirths")
 		if r and r.Value ~= p.Rebirths then r.Value = p.Rebirths end
-		local m = ls:FindFirstChild("Meteors")
+		local m = ls:FindFirstChild("StarOre") or ls:FindFirstChild("Meteors")
 		if m and m.Value ~= p.MeteorsMined then m.Value = p.MeteorsMined end
 	end
 
@@ -295,7 +318,7 @@ function PlayerState.AddCredits(player, amount, popupPos, reasonText, skipRebirt
 	end
 end
 
--- Collect Meteor Pieces into Backpack + Vehicle Storage (must sell at Brand Blvd HQ!)
+-- Collect Star-Ore Pieces into Backpack + Rover Storage (must sell at Brand Blvd V.S.A. Launch Bay!)
 function PlayerState.AddMeteorPieces(player, pieceCount, valuePerPiece, popupPos, breakLabel)
 	local p = profiles[player]
 	if not p or pieceCount <= 0 then return 0, false end
@@ -311,9 +334,9 @@ function PlayerState.AddMeteorPieces(player, pieceCount, valuePerPiece, popupPos
 	if (p.InVehicleId or 0) > 0 then
 		fullMsg = "Cargo FULL (" .. tostring(p.MeteorPieces) .. "/" .. tostring(maxCap) .. ")! Drive to V.S.A. Launch Bay (+25% Aerospace Bonus)!"
 	elseif (p.EquippedVehicle or 0) > 0 then
-		fullMsg = "Storage FULL (" .. tostring(p.MeteorPieces) .. "/" .. tostring(maxCap) .. ")! Click GO TO HQ or spawn your ride to sell!"
+		fullMsg = "Storage FULL (" .. tostring(p.MeteorPieces) .. "/" .. tostring(maxCap) .. ")! Click GO TO V.S.A. HQ or spawn your Rover to sell!"
 	else
-		fullMsg = "Backpack FULL (" .. tostring(p.MeteorPieces) .. "/" .. tostring(maxCap) .. ")! Walk or click GO TO HQ to sell at the Launch Bay!"
+		fullMsg = "Backpack FULL (" .. tostring(p.MeteorPieces) .. "/" .. tostring(maxCap) .. ")! Walk or click GO TO V.S.A. HQ to sell at the Launch Bay!"
 	end
 
 	if remaining <= 0 then
@@ -348,7 +371,7 @@ function PlayerState.AddMeteorPieces(player, pieceCount, valuePerPiece, popupPos
 	return taken, justFilled
 end
 
--- Sell all collected Meteor Pieces at Brand Blvd HQ Launch Bay Sell Pad!
+-- Sell all collected Star-Ore Pieces at Brand Blvd HQ Launch Bay Sell Pad!
 function PlayerState.SellAllCargo(player, sellPos)
 	local p = profiles[player]
 	if not p or p.MeteorPieces <= 0 then return 0 end
@@ -442,12 +465,12 @@ function PlayerState.PerformRebirth(player)
 	end
 
 	if hum then
-		hum.WalkSpeed = math.floor(20 * GameConfig.GetRebirthSpeedBonus(p.Rebirths))
+		hum.WalkSpeed = PlayerState.GetWalkSpeed(player)
 	end
 
 	PlayerState.SyncAttributes(player)
 	return true, string.format(
-		"🚀 APOLLO-GLENDALE FLIGHT %d LAUNCHED! Permanent %.2fx Funding & %.2fx Star-Ore unlocked!",
+		"🚀 APOLLO-GLENDALE FLIGHT %d LAUNCHED! Permanent %.2fx Cash & %.2fx Star-Ore unlocked!",
 		p.Rebirths,
 		GameConfig.GetRebirthCashMult(p.Rebirths),
 		GameConfig.GetRebirthPieceMult(p.Rebirths)

@@ -185,7 +185,7 @@ GameConfig.Blasters = {
 	{ Id = 13, Name = "Hyper Star-Shredder",    Cost = 108000,  Damage = 240,  Cooldown = 0.23, Speed = 200, Projectiles = 3, SplashRadius = 8,  Style = 4, Color = Color3.fromRGB(90, 215, 255),  Desc = "Fast triple-bolt monster stopper!" },
 	{ Id = 14, Name = "Void Vortex-Launcher",   Cost = 175000,  Damage = 880,  Cooldown = 0.26, Speed = 190, Projectiles = 1, SplashRadius = 16, Style = 4, Color = Color3.fromRGB(150, 60, 255),  Desc = "Huge dark-violet gravity pop!" },
 	{ Id = 15, Name = "Meteor Storm-Slinger",   Cost = 280000,  Damage = 320,  Cooldown = 0.24, Speed = 200, Projectiles = 4, SplashRadius = 9,  Style = 4, Color = Color3.fromRGB(255, 185, 50),  Desc = "Fires 4 mini-meteors every shot." },
-	{ Id = 16, Name = "Supernova Twin-Cannon",  Cost = 445000,  Damage = 780,  Cooldown = 0.23, Speed = 205, Projectiles = 2, SplashRadius = 14, Style = 4, Color = Color3.fromRGB(255, 80, 220),  Desc = "Built to battle the Dread Titan!" },
+	{ Id = 16, Name = "Supernova Twin-Cannon",  Cost = 445000,  Damage = 780,  Cooldown = 0.23, Speed = 205, Projectiles = 2, SplashRadius = 14, Style = 4, Color = Color3.fromRGB(255, 80, 220),  Desc = "Built to stabilize the Seismic Core-Golem!" },
 	{ Id = 17, Name = "Penta-Prism Blaster",    Cost = 700000,  Damage = 440,  Cooldown = 0.24, Speed = 210, Projectiles = 5, SplashRadius = 9,  Style = 5, Color = Color3.fromRGB(80, 255, 190),  Desc = "5-orb rainbow fan blast!" },
 	{ Id = 18, Name = "Astral Flare-Bazooka",   Cost = 1100000, Damage = 2250, Cooldown = 0.25, Speed = 215, Projectiles = 1, SplashRadius = 20, Style = 5, Color = Color3.fromRGB(255, 215, 65),  Desc = "Massive sun-flare shockwave orb!" },
 	{ Id = 19, Name = "Cosmic Overdrive-Tri",   Cost = 1700000, Damage = 1150, Cooldown = 0.21, Speed = 220, Projectiles = 3, SplashRadius = 15, Style = 5, Color = Color3.fromRGB(95, 235, 255),  Desc = "Triple overdrive star-orbs." },
@@ -225,51 +225,51 @@ GameConfig.Vehicles = {
 	{ Id = 20, Class = "HoverRig",  Name = "Omega Galaxy Mega-Rig",  Cost = 5200000, StorageCapacity = 4400, YieldMult = 21.0, MaxSpeed = 118, BoostSpeed = 160, TurnSpeed = 2.2, MineDamage = 50000, MineRadius = 32, BlasterDamage = 6500, Scale = 2.55, Seats = 2, BodyColor = Color3.fromRGB(28, 30, 48),   AccentColor = Color3.fromRGB(70, 255, 235),  BlasterColor = Color3.fromRGB(255, 90, 240),  Desc = "Ultimate Tier-20 21x Scoop Fortress!" },
 }
 
--- 6 REBALANCED DOG-WALKING LEASHES (complementary side-hustle + triggers +20% Happy Pup HQ Sell Bonus!)
+-- 6 V.S.A. ASTRO-PUP LEASHES (complementary side-hustle + triggers +20% V.S.A. Sponsorship Launch Bay Bonus!)
 GameConfig.Leashes = {
-	{ Id = 1, Name = "Starter Rope Leash",      Cost = 0,     MaxDogs = 1, PayMultiplier = 1.0,  Color = Color3.fromRGB(235, 195, 110), Desc = "Walk 1 dog (+20% Happy Pup HQ Sell Buff)!" },
-	{ Id = 2, Name = "Twin Nylon Lead",         Cost = 180,   MaxDogs = 2, PayMultiplier = 1.25, Color = Color3.fromRGB(70, 200, 255),  Desc = "Walk 2 dogs at once (1.25x tips)!" },
-	{ Id = 3, Name = "Pro Triple Harness",      Cost = 750,   MaxDogs = 3, PayMultiplier = 1.55, Color = Color3.fromRGB(90, 240, 140),  Desc = "Walk 3 dogs together (1.55x tips)!" },
-	{ Id = 4, Name = "Glendale Pack Rig",       Cost = 2800,  MaxDogs = 4, PayMultiplier = 1.95, Color = Color3.fromRGB(255, 175, 50),  Desc = "Walk 4 dogs across town (1.95x tips)!" },
-	{ Id = 5, Name = "Nibley Master Lead",      Cost = 9500,  MaxDogs = 6, PayMultiplier = 2.45, Color = Color3.fromRGB(205, 100, 255), Desc = "Lead a pack of 6 happy pups (2.45x tips)!" },
-	{ Id = 6, Name = "Golden Mega-Pack Leash",  Cost = 32000, MaxDogs = 8, PayMultiplier = 3.10, Color = Color3.fromRGB(255, 225, 65),  Desc = "Max pack of 8 dogs! Steady side income!" },
+	{ Id = 1, Name = "Starter Rope Leash",      Cost = 0,     MaxDogs = 1, PayMultiplier = 1.0,  Color = Color3.fromRGB(235, 195, 110), Desc = "Walk 1 Astro-Pup (+20% V.S.A. Sell Bonus)!" },
+	{ Id = 2, Name = "Twin Nylon Lead",         Cost = 180,   MaxDogs = 2, PayMultiplier = 1.25, Color = Color3.fromRGB(70, 200, 255),  Desc = "Walk 2 Astro-Pups at once (1.25x tips)!" },
+	{ Id = 3, Name = "Pro Triple Harness",      Cost = 750,   MaxDogs = 3, PayMultiplier = 1.55, Color = Color3.fromRGB(90, 240, 140),  Desc = "Walk 3 Astro-Pups together (1.55x tips)!" },
+	{ Id = 4, Name = "Glendale Pack Rig",       Cost = 2800,  MaxDogs = 4, PayMultiplier = 1.95, Color = Color3.fromRGB(255, 175, 50),  Desc = "Walk 4 Astro-Pups across town (1.95x tips)!" },
+	{ Id = 5, Name = "Nibley Master Lead",      Cost = 9500,  MaxDogs = 6, PayMultiplier = 2.45, Color = Color3.fromRGB(205, 100, 255), Desc = "Lead a pack of 6 Astro-Pups (2.45x tips)!" },
+	{ Id = 6, Name = "Golden Mega-Pack Leash",  Cost = 32000, MaxDogs = 8, PayMultiplier = 3.10, Color = Color3.fromRGB(255, 225, 65),  Desc = "Max pack of 8 Astro-Pups! Steady side income!" },
 }
 
 -- =====================================================================
--- PERSONAL HQ REFINERY PLOT UPGRADES (Performance-Safe Tycoon Layer!)
+-- PERSONAL V.S.A. MISSION CONTROL BAY UPGRADES (Performance-Safe Tycoon Layer!)
 -- =====================================================================
 GameConfig.PlotDroppers = {
-	{ Id = 1,  Name = "Mini Stardust Extractor",   Cost = 180,     CashPerSec = 4,     Desc = "Passively refines $4/sec into your HQ Vault!" },
+	{ Id = 1,  Name = "Mini Stardust Extractor",   Cost = 180,     CashPerSec = 4,     Desc = "Passively refines $4/sec into your Bay Vault!" },
 	{ Id = 2,  Name = "Dual Crystal Sifter",       Cost = 650,     CashPerSec = 12,    Desc = "Dual pulsing tubes refine $12/sec." },
-	{ Id = 3,  Name = "Nebula Vapor Refinery",     Cost = 2100,    CashPerSec = 32,    Desc = "Upgrades your HQ tower to $32/sec!" },
+	{ Id = 3,  Name = "Nebula Vapor Refinery",     Cost = 2100,    CashPerSec = 32,    Desc = "Upgrades your V.S.A. Spire to $32/sec!" },
 	{ Id = 4,  Name = "Solar Core Condenser",      Cost = 6200,    CashPerSec = 82,    Desc = "Golden coils passively mint $82/sec." },
-	{ Id = 5,  Name = "Glendale Turbo Smelter",    Cost = 17500,   CashPerSec = 200,   Desc = "Industrial refinery outputs $200/sec!" },
+	{ Id = 5,  Name = "Glendale Turbo Smelter",    Cost = 17500,   CashPerSec = 200,   Desc = "Aerospace smelter outputs $200/sec!" },
 	{ Id = 6,  Name = "Plasma Crystal Press",      Cost = 46000,   CashPerSec = 470,   Desc = "High-pressure plasma yields $470/sec." },
 	{ Id = 7,  Name = "Verdugo Geo-Extractor",     Cost = 115000,  CashPerSec = 1080,  Desc = "Taps deep foothill veins for $1,080/sec!" },
 	{ Id = 8,  Name = "Quantum Matter Forge",      Cost = 280000,  CashPerSec = 2400,  Desc = "Synthesizes starlight for $2,400/sec!" },
-	{ Id = 9,  Name = "Supernova Reactor Spire",   Cost = 660000,  CashPerSec = 5300,  Desc = "Radiant HQ spire generates $5,300/sec!" },
+	{ Id = 9,  Name = "Supernova Reactor Spire",   Cost = 660000,  CashPerSec = 5300,  Desc = "Radiant V.S.A. spire generates $5,300/sec!" },
 	{ Id = 10, Name = "Omega Galaxy Mint",         Cost = 1550000, CashPerSec = 11500, Desc = "Max Tier-10 Vault mints $11,500/sec!" },
 }
 
 GameConfig.PlotSellMults = {
-	{ Id = 1,  Name = "Polished Refinery (1.2x)",  Cost = 300,     Mult = 1.20, Desc = "HQ Meteor Sales pay 1.20x Cash!" },
-	{ Id = 2,  Name = "Laser Cutters (1.4x)",      Cost = 1100,    Mult = 1.40, Desc = "HQ Meteor Sales pay 1.40x Cash!" },
-	{ Id = 3,  Name = "Crystal Purifier (1.65x)",  Cost = 3600,    Mult = 1.65, Desc = "HQ Meteor Sales pay 1.65x Cash!" },
-	{ Id = 4,  Name = "Gold Smelter (1.9x)",       Cost = 11000,   Mult = 1.90, Desc = "HQ Meteor Sales pay 1.90x Cash!" },
-	{ Id = 5,  Name = "Nebula Infuser (2.2x)",     Cost = 32000,   Mult = 2.20, Desc = "HQ Meteor Sales pay 2.20x Cash!" },
-	{ Id = 6,  Name = "Plasma Refinery (2.55x)",   Cost = 88000,   Mult = 2.55, Desc = "HQ Meteor Sales pay 2.55x Cash!" },
-	{ Id = 7,  Name = "Cosmic Assay Lab (2.95x)",  Cost = 230000,  Mult = 2.95, Desc = "Nearly triples ALL HQ Meteor Sales!" },
-	{ Id = 8,  Name = "Quantum Polish (3.4x)",     Cost = 580000,  Mult = 3.40, Desc = "HQ Meteor Sales pay 3.40x Cash!" },
-	{ Id = 9,  Name = "Starforge Mult (3.95x)",    Cost = 1400000, Mult = 3.95, Desc = "Nearly quadruples HQ Meteor Sales!" },
-	{ Id = 10, Name = "Omega Diamond (4.6x)",      Cost = 3200000, Mult = 4.60, Desc = "Max 4.6x Cash on every meteor piece sold!" },
+	{ Id = 1,  Name = "Polished Refinery (1.2x)",  Cost = 300,     Mult = 1.20, Desc = "Launch Bay Star-Ore Sales pay 1.20x Cash!" },
+	{ Id = 2,  Name = "Laser Cutters (1.4x)",      Cost = 1100,    Mult = 1.40, Desc = "Launch Bay Star-Ore Sales pay 1.40x Cash!" },
+	{ Id = 3,  Name = "Crystal Purifier (1.65x)",  Cost = 3600,    Mult = 1.65, Desc = "Launch Bay Star-Ore Sales pay 1.65x Cash!" },
+	{ Id = 4,  Name = "Gold Smelter (1.9x)",       Cost = 11000,   Mult = 1.90, Desc = "Launch Bay Star-Ore Sales pay 1.90x Cash!" },
+	{ Id = 5,  Name = "Nebula Infuser (2.2x)",     Cost = 32000,   Mult = 2.20, Desc = "Launch Bay Star-Ore Sales pay 2.20x Cash!" },
+	{ Id = 6,  Name = "Plasma Refinery (2.55x)",   Cost = 88000,   Mult = 2.55, Desc = "Launch Bay Star-Ore Sales pay 2.55x Cash!" },
+	{ Id = 7,  Name = "Cosmic Assay Lab (2.95x)",  Cost = 230000,  Mult = 2.95, Desc = "Nearly triples ALL Launch Bay Star-Ore Sales!" },
+	{ Id = 8,  Name = "Quantum Polish (3.4x)",     Cost = 580000,  Mult = 3.40, Desc = "Launch Bay Star-Ore Sales pay 3.40x Cash!" },
+	{ Id = 9,  Name = "Starforge Mult (3.95x)",    Cost = 1400000, Mult = 3.95, Desc = "Nearly quadruples Launch Bay Star-Ore Sales!" },
+	{ Id = 10, Name = "Omega Diamond (4.6x)",      Cost = 3200000, Mult = 4.60, Desc = "Max 4.6x Cash on every Star-Ore piece sold!" },
 }
 
 GameConfig.PlotDrones = {
-	{ Id = 1, Name = "1x Scout Drone",             Cost = 600,    DropperBoost = 1.25, DroneCount = 1, Desc = "Requires Dropper Lv 1+. Adds 1 drone (+25% Vault rate)!" },
-	{ Id = 2, Name = "2x Harvester Drones",        Cost = 3200,   DropperBoost = 1.55, DroneCount = 2, Desc = "2 orbiting drones (+55% Plot Vault rate)!" },
-	{ Id = 3, Name = "3x Solar Drones",            Cost = 14500,  DropperBoost = 1.95, DroneCount = 3, Desc = "3 orbiting drones (+95% Plot Vault rate)!" },
-	{ Id = 4, Name = "3x Plasma Drones",           Cost = 62000,  DropperBoost = 2.45, DroneCount = 3, Desc = "Supercharged drones (2.45x Plot Vault rate)!" },
-	{ Id = 5, Name = "3x Omega Drones",            Cost = 250000, DropperBoost = 3.10, DroneCount = 3, Desc = "Max drones (3.10x Plot Vault rate)!" },
+	{ Id = 1, Name = "1x Sputnik Scout",           Cost = 600,    DropperBoost = 1.25, DroneCount = 1, Desc = "Requires Dropper Lv 1+. Adds 1 Sputnik Drone (+25% Bay rate)!" },
+	{ Id = 2, Name = "2x Sputnik Harvesters",      Cost = 3200,   DropperBoost = 1.55, DroneCount = 2, Desc = "2 orbiting Sputnik Drones (+55% Bay Vault rate)!" },
+	{ Id = 3, Name = "3x Solar Sputniks",          Cost = 14500,  DropperBoost = 1.95, DroneCount = 3, Desc = "3 orbiting Sputnik Drones (+95% Bay Vault rate)!" },
+	{ Id = 4, Name = "3x Plasma Sputniks",         Cost = 62000,  DropperBoost = 2.45, DroneCount = 3, Desc = "Supercharged Sputnik Drones (2.45x Bay Vault rate)!" },
+	{ Id = 5, Name = "3x Omega Sputniks",          Cost = 250000, DropperBoost = 3.10, DroneCount = 3, Desc = "Max Sputnik Drones (3.10x Bay Vault rate)!" },
 }
 
 -- =====================================================================

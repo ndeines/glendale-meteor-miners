@@ -63,12 +63,19 @@ local function addPart(model, chassis, props)
 	return p
 end
 
--- Check if a spawn point avoids HQ Garage, Guide Sign, and Refinery Plot towers
+-- Check if a spawn point avoids HQ Garage, Guide Sign, Sell Pillars, NPCs, Outposts, and Refinery Plot towers
 local function isClearSpawnSpot(x, z, halfR)
 	-- HQ Garage Back & Roof
 	if x >= -48 - halfR and x <= 48 + halfR and z >= -40 - halfR and z <= 4 + halfR then return false end
 	-- HQ Guide Sign
 	if x >= -88 - halfR and x <= -48 + halfR and z >= -24 - halfR and z <= -8 + halfR then return false end
+	-- Director Vance & Launch Bay Sell Pillars
+	if math.abs(x - (-28)) < (5 + halfR) and math.abs(z - 18) < (5 + halfR) then return false end
+	if math.abs(x - 46) < (4 + halfR) and math.abs(z - 22) < (4 + halfR) then return false end
+	if math.abs(x - 82) < (4 + halfR) and math.abs(z - 22) < (4 + halfR) then return false end
+	-- Field Outposts (Keppel Science Outpost & Nibley Seismic Station)
+	if x >= -424 - halfR and x <= -408 + halfR and z >= 34 - halfR and z <= 50 + halfR then return false end
+	if x >= 384 - halfR and x <= 398 + halfR and z >= -58 - halfR and z <= -46 + halfR then return false end
 	-- 6 Refinery Plot centers
 	local plotCenters = {
 		{ -76, 94 }, { -30, 94 }, { 30, 94 }, { 76, 94 }, { -128, 36 }, { 128, 36 },
@@ -203,12 +210,12 @@ local function buildVehicleModel(player, vCfg)
 	elseif cls == "Truck" then
 		addPart(model, chassis, { Name = "Cab", Size = Vector3.new(5.4 * s, 2.3 * s, 4.0 * s), Color = vCfg.BodyColor, Offset = CFrame.new(0, 1.85 * s, -0.5 * s) })
 		addPart(model, chassis, { Name = "Windshield", Size = Vector3.new(4.9 * s, 1.2 * s, 0.35 * s), Color = Color3.fromRGB(145, 225, 255), Material = Enum.Material.Glass, Transparency = 0.25, Offset = CFrame.new(0, 2.15 * s, -2.55 * s) })
-		addPart(model, chassis, { Name = "ChromeGrille", Size = Vector3.new(4.8 * s, 0.55 * s, 0.45 * s), Color = chromeColor, Material = Enum.Material.Metal, Offset = CFrame.new(0, 0.95 * s, -(chassisL * 0.5 + 0.1 * s)) })
+		addPart(model, chassis, { Name = "ChromeGrille", Size = Vector3.new(2.6 * s, 0.55 * s, 0.45 * s), Color = chromeColor, Material = Enum.Material.Metal, Offset = CFrame.new(0, 0.95 * s, -(chassisL * 0.5 + 0.1 * s)) })
 		addPart(model, chassis, { Name = "BedLeft", Size = Vector3.new(0.55 * s, 1.5 * s, 4.4 * s), Color = vCfg.AccentColor, Offset = CFrame.new(-2.65 * s, 1.4 * s, 3.2 * s) })
 		addPart(model, chassis, { Name = "BedRight", Size = Vector3.new(0.55 * s, 1.5 * s, 4.4 * s), Color = vCfg.AccentColor, Offset = CFrame.new(2.65 * s, 1.4 * s, 3.2 * s) })
-		-- 1960s Googie Chrome Tailfins!
-		addPart(model, chassis, { Name = "TailfinL", Size = Vector3.new(0.32 * s, 1.45 * s, 3.0 * s), Color = chromeColor, Material = Enum.Material.Metal, Offset = CFrame.new(-2.75 * s, 2.35 * s, 4.15 * s) * CFrame.Angles(math.rad(-14), 0, 0) })
-		addPart(model, chassis, { Name = "TailfinR", Size = Vector3.new(0.32 * s, 1.45 * s, 3.0 * s), Color = chromeColor, Material = Enum.Material.Metal, Offset = CFrame.new(2.75 * s, 2.35 * s, 4.15 * s) * CFrame.Angles(math.rad(-14), 0, 0) })
+		-- 1960s Googie Chrome Tailfins cleanly seated on BedLeft/BedRight!
+		addPart(model, chassis, { Name = "TailfinL", Size = Vector3.new(0.32 * s, 1.45 * s, 3.0 * s), Color = chromeColor, Material = Enum.Material.Metal, Offset = CFrame.new(-2.65 * s, 2.35 * s, 4.15 * s) * CFrame.Angles(math.rad(-14), 0, 0) })
+		addPart(model, chassis, { Name = "TailfinR", Size = Vector3.new(0.32 * s, 1.45 * s, 3.0 * s), Color = chromeColor, Material = Enum.Material.Metal, Offset = CFrame.new(2.65 * s, 2.35 * s, 4.15 * s) * CFrame.Angles(math.rad(-14), 0, 0) })
 		addPart(model, chassis, { Name = "BedCrystal", Size = Vector3.new(4.4 * s, 1.15 * s, 3.8 * s), Color = vCfg.BlasterColor, Material = Enum.Material.Neon, Transparency = 0.85, Offset = CFrame.new(0, 1.25 * s, 3.2 * s) })
 	elseif cls == "Excavator" then
 		addPart(model, chassis, { Name = "Cab", Size = Vector3.new(5.8 * s, 2.6 * s, 4.8 * s), Color = vCfg.BodyColor, Material = Enum.Material.Metal, Offset = CFrame.new(0, 2.0 * s, 0.2 * s) })
@@ -221,13 +228,13 @@ local function buildVehicleModel(player, vCfg)
 		addPart(model, chassis, { Name = "Cab", Size = Vector3.new(5.6 * s, 2.5 * s, 5.0 * s), Color = vCfg.BodyColor, Offset = CFrame.new(0, 2.1 * s, -0.3 * s) })
 		addPart(model, chassis, { Name = "Windshield", Size = Vector3.new(5.0 * s, 1.2 * s, 0.4 * s), Color = Color3.fromRGB(130, 225, 255), Material = Enum.Material.Glass, Transparency = 0.2, Offset = CFrame.new(0, 2.4 * s, -2.85 * s) })
 		addPart(model, chassis, { Name = "Supercharger", Size = Vector3.new(2.2 * s, 1.3 * s, 2.4 * s), Color = chromeColor, Material = Enum.Material.Metal, Offset = CFrame.new(0, 1.65 * s, -4.0 * s) })
-		addPart(model, chassis, { Name = "TailfinL", Size = Vector3.new(0.35 * s, 1.6 * s, 3.2 * s), Color = chromeColor, Material = Enum.Material.Metal, Offset = CFrame.new(-2.9 * s, 2.55 * s, 4.1 * s) * CFrame.Angles(math.rad(-12), 0, 0) })
-		addPart(model, chassis, { Name = "TailfinR", Size = Vector3.new(0.35 * s, 1.6 * s, 3.2 * s), Color = chromeColor, Material = Enum.Material.Metal, Offset = CFrame.new(2.9 * s, 2.55 * s, 4.1 * s) * CFrame.Angles(math.rad(-12), 0, 0) })
+		addPart(model, chassis, { Name = "TailfinL", Size = Vector3.new(0.35 * s, 1.6 * s, 3.2 * s), Color = chromeColor, Material = Enum.Material.Metal, Offset = CFrame.new(-2.9 * s, 1.55 * s, 4.1 * s) * CFrame.Angles(math.rad(-12), 0, 0) })
+		addPart(model, chassis, { Name = "TailfinR", Size = Vector3.new(0.35 * s, 1.6 * s, 3.2 * s), Color = chromeColor, Material = Enum.Material.Metal, Offset = CFrame.new(2.9 * s, 1.55 * s, 4.1 * s) * CFrame.Angles(math.rad(-12), 0, 0) })
 		addPart(model, chassis, { Name = "BedCrystal", Size = Vector3.new(4.8 * s, 1.4 * s, 3.6 * s), Color = vCfg.BlasterColor, Material = Enum.Material.Neon, Transparency = 0.85, Offset = CFrame.new(0, 1.5 * s, 3.8 * s) })
 	else -- HoverRig
 		addPart(model, chassis, { Name = "HullCanopy", Size = Vector3.new(6.2 * s, 2.5 * s, 6.2 * s), Color = vCfg.BodyColor, Material = Enum.Material.Metal, Offset = CFrame.new(0, 1.9 * s, 0) })
 		addPart(model, chassis, { Name = "CockpitDome", Size = Vector3.new(4.8 * s, 1.5 * s, 3.2 * s), Color = vCfg.AccentColor, Material = Enum.Material.Neon, Transparency = 0.2, Offset = CFrame.new(0, 2.6 * s, -1.2 * s) })
-		addPart(model, chassis, { Name = "ChromeSpine", Size = Vector3.new(1.1 * s, 0.9 * s, 7.2 * s), Color = chromeColor, Material = Enum.Material.Metal, Offset = CFrame.new(0, 3.3 * s, 1.2 * s) })
+		addPart(model, chassis, { Name = "ChromeSpine", Size = Vector3.new(1.1 * s, 0.9 * s, 3.2 * s), Color = chromeColor, Material = Enum.Material.Metal, Offset = CFrame.new(0, 3.3 * s, 1.9 * s) })
 		addPart(model, chassis, { Name = "WingL", Size = Vector3.new(2.6 * s, 0.7 * s, 7.6 * s), Color = vCfg.AccentColor, Material = Enum.Material.Metal, Offset = CFrame.new(-4.5 * s, 0.6 * s, 0.4 * s) })
 		addPart(model, chassis, { Name = "WingR", Size = Vector3.new(2.6 * s, 0.7 * s, 7.6 * s), Color = vCfg.AccentColor, Material = Enum.Material.Metal, Offset = CFrame.new(4.5 * s, 0.6 * s, 0.4 * s) })
 		addPart(model, chassis, { Name = "BedCrystal", Size = Vector3.new(5.0 * s, 1.5 * s, 3.6 * s), Color = vCfg.BlasterColor, Material = Enum.Material.Neon, Transparency = 0.85, Offset = CFrame.new(0, 1.6 * s, 3.9 * s) })
@@ -492,7 +499,8 @@ local function spawnForPlayer(player, bypassCooldown)
 	end
 
 	local now = os.clock()
-	if not bypassCooldown and lastSpawnTime[player] and (now - lastSpawnTime[player]) < 1.5 then
+	local minCd = bypassCooldown and 0.5 or 1.5
+	if lastSpawnTime[player] and (now - lastSpawnTime[player]) < minCd then
 		return
 	end
 	lastSpawnTime[player] = now

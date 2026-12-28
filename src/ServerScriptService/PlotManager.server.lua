@@ -360,18 +360,19 @@ local function rebuildPlotVisuals(slot)
 		local dCfg = GameConfig.PlotDrones[droneLv]
 		local count = dCfg and dCfg.DroneCount or 1
 		local droneColor = droneLv >= 4 and Color3.fromRGB(248, 195, 65) or Color3.fromRGB(65, 235, 225)
-		local orbitY = 9.5 + math.min(12, dropLv * 1.1)
+		local orbitY = slot.TowerPos.Y + 12.2 + math.min(12, dropLv * 1.1)
 		for i = 1, count do
 			local body = makeAnchoredPart(
 				"Drone_" .. tostring(i),
 				Vector3.new(2.1, 2.1, 2.1),
-				CFrame.new(slot.TowerPos + Vector3.new(0, orbitY, 0)),
+				CFrame.new(slot.TowerPos.X, orbitY, slot.TowerPos.Z),
 				Color3.fromRGB(218, 226, 236),
 				Enum.Material.Metal,
 				Enum.PartType.Ball,
 				model,
 				false
 			)
+			body.CastShadow = false
 			local glow = makeAnchoredPart(
 				"DroneCore_" .. tostring(i),
 				Vector3.new(3.2, 0.35, 3.2),
@@ -382,12 +383,13 @@ local function rebuildPlotVisuals(slot)
 				model,
 				false
 			)
+			glow.CastShadow = false
 			table.insert(slot.Drones, {
 				Body = body,
 				Glow = glow,
 				NormalColor = droneColor,
 				AngleOffset = (i - 1) * (math.pi * 2 / count),
-				Radius = 8.5,
+				Radius = 7.4,
 				BaseY = orbitY,
 			})
 		end
@@ -475,6 +477,8 @@ end
 -- Batched 20Hz BulkMoveTo Sputnik Drone orbiting (visibly reacts to Alien Signal Jammer & Clear-Sky Surge!)
 local orbitTime = 0
 local droneStepAccum = 0
+local JAMMED_COLOR = Color3.fromRGB(255, 110, 45)
+local SURGE_COLOR = Color3.fromRGB(70, 255, 155)
 RunService.Heartbeat:Connect(function(dt)
 	local jammed = workspace:GetAttribute("AlienJammerActive") == true
 	local surge = workspace:GetAttribute("ClearSkyTelemetryActive") == true
@@ -493,7 +497,7 @@ RunService.Heartbeat:Connect(function(dt)
 			for _, d in ipairs(slot.Drones) do
 				if d.Body and d.Body.Parent then
 					local a = orbitTime + d.AngleOffset
-					local bob = math.sin(orbitTime * 2.2 + d.AngleOffset) * (jammed and 0.25 or 0.7)
+					local bob = math.sin(orbitTime * 2.2 + d.AngleOffset) * (jammed and 0.25 or 0.65)
 					local pos = Vector3.new(
 						cx + math.cos(a) * d.Radius,
 						d.BaseY + bob,
@@ -503,7 +507,10 @@ RunService.Heartbeat:Connect(function(dt)
 					table.insert(parts, d.Body)
 					table.insert(cframes, cf)
 					if d.Glow and d.Glow.Parent then
-						d.Glow.Color = jammed and Color3.fromRGB(255, 110, 45) or (surge and Color3.fromRGB(70, 255, 155) or d.NormalColor)
+						local targetColor = jammed and JAMMED_COLOR or (surge and SURGE_COLOR or d.NormalColor)
+						if d.Glow.Color ~= targetColor then
+							d.Glow.Color = targetColor
+						end
 						table.insert(parts, d.Glow)
 						table.insert(cframes, cf * CFrame.Angles(0, orbitTime * 2, 0))
 					end
@@ -516,7 +523,7 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 end)
 
--- Passive HQ Vault production loop (runs for ALL players — even 7th+ players without a physical plot!)
+-- Passive Bay Vault production loop (runs for ALL players — NEVER shrinks stored cash during events!)
 task.spawn(function()
 	local tickCount = 0
 	while true do
@@ -527,9 +534,13 @@ task.spawn(function()
 			if profile then
 				local slot = playerSlotMap[player]
 				local rate = PlayerState.GetPlotCashPerSec(player)
+				local baseRate = PlayerState.GetBasePlotCashPerSec(player)
 				if rate > 0 then
-					local maxVault = math.max(5000, rate * 600)
-					profile.PlotVaultCash = math.min(maxVault, (profile.PlotVaultCash or 0) + rate)
+					local maxVault = math.max(5000, math.max(rate, baseRate) * 600)
+					local curVault = profile.PlotVaultCash or 0
+					if curVault < maxVault then
+						profile.PlotVaultCash = math.min(maxVault, curVault + rate)
+					end
 					player:SetAttribute("PlotVaultCash", math.floor(profile.PlotVaultCash))
 					if slot and slot.VaultLabel and slot.VaultLabel.Parent then
 						slot.VaultLabel.Text = formatMoney(profile.PlotVaultCash)
@@ -542,6 +553,15 @@ task.spawn(function()
 					end
 				elseif slot and slot.VaultLabel and slot.VaultLabel.Parent then
 					slot.VaultLabel.Text = "$0 (Buy Dropper!)"
+				end
+
+				-- Keep physical Bay SignPost synced live during Alien Jammer & 2x Telemetry Surge!
+				if slot and slot.StatsLabel and slot.StatsLabel.Parent then
+					local sellMult = PlayerState.GetPlotSellMult(player)
+					local newStats = string.format("V.S.A. Bay • %s/s • %.2fx Sell", formatMoney(rate), sellMult)
+					if slot.StatsLabel.Text ~= newStats then
+						slot.StatsLabel.Text = newStats
+					end
 				end
 			end
 		end
@@ -564,7 +584,7 @@ task.spawn(function()
 						if d <= 9.5 then
 							local amt = math.floor(profile.PlotVaultCash)
 							profile.PlotVaultCash = 0
-							PlayerState.AddCredits(player, amt, slot.VaultPos + Vector3.new(0, 3.5, 0), "HQ Refinery Vault!", true)
+							PlayerState.AddCredits(player, amt, slot.VaultPos + Vector3.new(0, 3.5, 0), "V.S.A. Bay Vault!", true)
 							if slot.VaultLabel and slot.VaultLabel.Parent then
 								slot.VaultLabel.Text = "$0"
 							end

@@ -26,20 +26,30 @@ workspace:SetAttribute("ClearSkyTelemetryActive", false)
 workspace:SetAttribute("OrbitalBeaconActive", false)
 workspace:SetAttribute("ZeroGQuakeActive", false)
 
+local function syncEventStatusTo(player)
+	if not player or player.Parent ~= Players then return end
+	if currentEventInfo then
+		WorldEvent:FireClient(player, "Start", currentEventInfo)
+	end
+	if CombatBridge.SendBossStatusTo then
+		CombatBridge.SendBossStatusTo(player)
+	end
+end
+
 Players.PlayerAdded:Connect(function(player)
 	task.delay(2, function()
-		if player.Parent == Players then
-			if currentEventInfo then
-				WorldEvent:FireClient(player, "Start", currentEventInfo)
-			end
-			if CombatBridge.SendBossStatusTo then
-				CombatBridge.SendBossStatusTo(player)
-			end
-		end
+		syncEventStatusTo(player)
 	end)
 end)
 
--- Activate Town-Wide Brand Blvd Orbital Beacon (+30% Move/Vehicle Speed + 1.5x Meteor Value!)
+-- Client-ready sync handshake so slow-loading tablets/phones NEVER miss active events or Boss bars!
+WorldEvent.OnServerEvent:Connect(function(player, kind)
+	if kind == "RequestSync" then
+		syncEventStatusTo(player)
+	end
+end)
+
+-- Activate Town-Wide Brand Blvd Orbital Beacon (+30% Move/Vehicle Speed + 1.5x Star-Ore Value!)
 local orbitalToken = 0
 local function activateOrbitalBeacon(durationSec)
 	orbitalToken += 1
@@ -48,30 +58,27 @@ local function activateOrbitalBeacon(durationSec)
 	CombatBridge.OrbitalBeaconUntil = os.clock() + dur
 	workspace:SetAttribute("OrbitalBeaconActive", true)
 
-	-- Boost all players' WalkSpeed immediately!
+	-- Boost all players' WalkSpeed immediately via centralized helper!
 	for _, p in ipairs(Players:GetPlayers()) do
 		local hum = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
 		if hum then
-			local prof = PlayerState.Get(p)
-			local rb = prof and prof.Rebirths or 0
-			hum.WalkSpeed = math.floor(20 * (rb >= 1 and 1.15 or 1.0) * 1.30)
+			hum.WalkSpeed = PlayerState.GetWalkSpeed(p)
 		end
 	end
 
 	WorldEvent:FireAllClients("BuffAlert", {
 		Kind = "OrbitalBeacon",
-		Message = "🛰️ BRAND BLVD ORBITAL BEACON ACTIVE! +30% Speed & 1.5x Meteor Value for 3 minutes!",
+		Message = "🛰️ BRAND BLVD ORBITAL BEACON ACTIVE! +30% Speed & 1.5x Star-Ore Value for 3 minutes!",
 	})
 
 	task.delay(dur, function()
 		if orbitalToken == myToken then
+			CombatBridge.OrbitalBeaconUntil = 0
 			workspace:SetAttribute("OrbitalBeaconActive", false)
 			for _, p in ipairs(Players:GetPlayers()) do
 				local hum = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
 				if hum then
-					local prof = PlayerState.Get(p)
-					local rb = prof and prof.Rebirths or 0
-					hum.WalkSpeed = math.floor(20 * (rb >= 1 and 1.15 or 1.0))
+					hum.WalkSpeed = PlayerState.GetWalkSpeed(p)
 				end
 			end
 		end
@@ -79,7 +86,7 @@ local function activateOrbitalBeacon(durationSec)
 end
 CombatBridge.ActivateOrbitalBeacon = activateOrbitalBeacon
 
--- Activate 2-Minute Clear-Sky Telemetry Surge (2x HQ Refinery & Sputnik Drone output!)
+-- Activate 2-Minute Clear-Sky Telemetry Surge (2x V.S.A. Bay & Sputnik Drone output!)
 local telemetryToken = 0
 local function activateClearSkyTelemetry(durationSec)
 	telemetryToken += 1
@@ -97,11 +104,12 @@ local function activateClearSkyTelemetry(durationSec)
 
 	WorldEvent:FireAllClients("BuffAlert", {
 		Kind = "ClearSkyTelemetry",
-		Message = "📡 SIGNAL JAMMER SHATTERED! 2x HQ Refinery & Drone Surge for 2 minutes + Data Capsule Cash!",
+		Message = "📡 SIGNAL JAMMER SHATTERED! 2x Bay & Sputnik Drone Surge (2 min) + $350 Data Capsule!",
 	})
 
 	task.delay(dur, function()
 		if telemetryToken == myToken then
+			CombatBridge.ClearSkyTelemetryUntil = 0
 			workspace:SetAttribute("ClearSkyTelemetryActive", false)
 			for _, p in ipairs(Players:GetPlayers()) do
 				PlayerState.SyncAttributes(p)
@@ -111,21 +119,27 @@ local function activateClearSkyTelemetry(durationSec)
 end
 
 -- Playful 15-Second Zero-G Gravity Quake when Core-Golem timer expires (fun moon-jumps, zero punishment!)
+local zeroGToken = 0
 local function triggerZeroGQuake()
+	zeroGToken += 1
+	local myToken = zeroGToken
 	workspace:SetAttribute("ZeroGQuakeActive", true)
 	workspace.Gravity = 58
+	-- Schedule guaranteed Gravity restore BEFORE firing remotes!
+	task.delay(15, function()
+		if zeroGToken == myToken then
+			workspace.Gravity = 196.2
+			workspace:SetAttribute("ZeroGQuakeActive", false)
+			WorldEvent:FireAllClients("BuffAlert", {
+				Kind = "ZeroGEnded",
+				Message = "🛰️ Gravity stabilized across Glendale! Great job, V.S.A. crew!",
+			})
+		end
+	end)
 	WorldEvent:FireAllClients("BuffAlert", {
 		Kind = "ZeroGQuake",
 		Message = "🌍 ZERO-G GRAVITY QUAKE! Enjoy 15 seconds of Glendale Moon-Jumps!",
 	})
-	task.delay(15, function()
-		workspace.Gravity = 196.2
-		workspace:SetAttribute("ZeroGQuakeActive", false)
-		WorldEvent:FireAllClients("BuffAlert", {
-			Kind = "ZeroGEnded",
-			Message = "🛰️ Gravity stabilized across Glendale! Great job, V.S.A. crew!",
-		})
-	end)
 end
 
 -- Sleek 1960s Polished-Chrome Alien Survey Mothership (only exists during Signal Jammer Intercept!)
@@ -197,7 +211,7 @@ local function positionMothership(ufoData, pos, spinAngle)
 end
 
 local function runMeteorShower()
-	local duration = 26
+	local duration = 34
 	CombatBridge.MeteorCreditMult = 2.0
 	currentEventInfo = {
 		Type = "MeteorShower",
@@ -214,7 +228,13 @@ local function runMeteorShower()
 
 	for sec = duration, 1, -1 do
 		currentEventInfo.Remaining = sec
-		WorldEvent:FireAllClients("Tick", { Remaining = sec, Duration = duration })
+		WorldEvent:FireAllClients("Tick", {
+			Type = "MeteorShower",
+			Title = currentEventInfo.Title,
+			Subtitle = currentEventInfo.Subtitle,
+			Remaining = sec,
+			Duration = duration,
+		})
 		task.wait(1)
 	end
 
@@ -224,7 +244,7 @@ local function runMeteorShower()
 end
 
 local function runAlienInvasion()
-	local duration = 34
+	local duration = 42
 	local goal = 6
 	CombatBridge.MonsterCreditMult = 2.0
 	CombatBridge.AlienJammerActive = true
@@ -242,7 +262,7 @@ local function runAlienInvasion()
 		CombatBridge.InvasionKills += 1
 		if currentEventInfo then
 			currentEventInfo.Subtitle = string.format(
-				"DRONES JAMMED! Pop %d/%d Probe-Bots for 2x Telemetry Surge!",
+				"DRONES JAMMED! Pop %d/%d Probe-Bots → $350 + 2x Telemetry!",
 				math.min(goal, CombatBridge.InvasionKills), goal
 			)
 		end
@@ -254,7 +274,7 @@ local function runAlienInvasion()
 	currentEventInfo = {
 		Type = "AlienInvasion",
 		Title = "🛸 ALIEN SIGNAL JAMMER INTERCEPT!",
-		Subtitle = "DRONES JAMMED! Pop 0/6 Probe-Bots for 2x Telemetry Surge!",
+		Subtitle = "DRONES JAMMED! Pop 0/6 Probe-Bots → $350 + 2x Telemetry!",
 		Duration = duration,
 		Remaining = duration,
 	}
@@ -296,12 +316,12 @@ local function runAlienInvasion()
 	local function getLiveUfoPos()
 		return ufoPos
 	end
-	task.delay(2.0, function()
+	task.delay(1.8, function()
 		if CombatBridge.AlienJammerActive and CombatBridge.SpawnInvasionWave then
 			CombatBridge.SpawnInvasionWave(8, getLiveUfoPos)
 		end
 	end)
-	task.delay(14, function()
+	task.delay(15, function()
 		if CombatBridge.AlienJammerActive and CombatBridge.SpawnInvasionWave then
 			CombatBridge.SpawnInvasionWave(6, getLiveUfoPos)
 		end
@@ -311,6 +331,8 @@ local function runAlienInvasion()
 		if jammerCleared then break end
 		currentEventInfo.Remaining = sec
 		WorldEvent:FireAllClients("Tick", {
+			Type = "AlienInvasion",
+			Title = currentEventInfo.Title,
 			Remaining = sec,
 			Duration = duration,
 			Subtitle = currentEventInfo.Subtitle,
@@ -345,16 +367,19 @@ local function runAlienInvasion()
 end
 
 local function runDreadBossEvent()
+	local duration = 180
+	CombatBridge.BossRemaining = duration
 	if CombatBridge.SpawnDreadBoss then
 		CombatBridge.SpawnDreadBoss()
 	end
-	local duration = 180
 	local waited = 0
 	while CombatBridge.IsBossActive and CombatBridge.IsBossActive() and waited < duration do
-		BossAlert:FireAllClients("Timer", { Remaining = duration - waited })
+		CombatBridge.BossRemaining = duration - waited
+		BossAlert:FireAllClients("Timer", { Remaining = CombatBridge.BossRemaining })
 		task.wait(2)
 		waited += 2
 	end
+	CombatBridge.BossRemaining = 0
 	-- If the Seismic Core-Golem wasn't stabilized in time -> playful 15s Zero-G Gravity Quake!
 	if CombatBridge.IsBossActive and CombatBridge.IsBossActive() then
 		if CombatBridge.DespawnDreadBoss then

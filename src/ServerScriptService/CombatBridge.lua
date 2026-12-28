@@ -26,8 +26,9 @@ CombatBridge.AlienJammerActive = false
 CombatBridge.InvasionGoal = 6
 CombatBridge.InvasionKills = 0
 CombatBridge.OnInvasionKill = nil          -- function(player)
-CombatBridge.ClearSkyTelemetryUntil = 0    -- 2x HQ Refinery & Drone output!
-CombatBridge.OrbitalBeaconUntil = 0        -- 1.5x Meteor Value + 30% Speed town-wide!
+CombatBridge.ClearSkyTelemetryUntil = 0    -- 2x Bay Vault & Sputnik Drone output!
+CombatBridge.OrbitalBeaconUntil = 0        -- 1.5x Star-Ore Value + 30% Speed town-wide!
 CombatBridge.ActivateOrbitalBeacon = nil   -- function(durationSec)
+CombatBridge.BossRemaining = 180           -- Live Core-Golem countdown for late-joiners!
 
 return CombatBridge

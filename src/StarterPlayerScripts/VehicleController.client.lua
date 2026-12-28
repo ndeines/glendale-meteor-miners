@@ -68,20 +68,24 @@ st.Color = Color3.fromRGB(36, 195, 188)
 st.Thickness = 2
 st.Parent = driveBar
 
+local isTouchOnly = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 local hintLbl = Instance.new("TextLabel")
-hintLbl.Size = UDim2.new(0.54, 0, 1, 0)
-hintLbl.Position = UDim2.new(0.03, 0, 0, 0)
+hintLbl.Size = UDim2.new(0, 232, 1, -8)
+hintLbl.Position = UDim2.new(0, 12, 0, 4)
 hintLbl.BackgroundTransparency = 1
-hintLbl.Text = "Ram Meteors to Scoop! (+25% Launch Bay)\nWASD Drive • Shift Boost • Road Turbo Pads!"
+hintLbl.Text = isTouchOnly
+	and "Ram Star-Ore (+25% Launch Bay)\nThumbstick Drive • Tap BLAST / BOOST!"
+	or "Ram Star-Ore (+25% Launch Bay)\nWASD Drive • Shift Boost • Turbo Pads!"
 hintLbl.TextColor3 = Color3.fromRGB(220, 244, 250)
 hintLbl.Font = Enum.Font.GothamBold
-hintLbl.TextSize = 12
+hintLbl.TextSize = 11
+hintLbl.TextWrapped = true
 hintLbl.TextXAlignment = Enum.TextXAlignment.Left
 hintLbl.Parent = driveBar
 
 local fireBtn = Instance.new("TextButton")
 fireBtn.Size = UDim2.new(0, 96, 0, 40)
-fireBtn.Position = UDim2.new(0.58, 0, 0.5, -20)
+fireBtn.Position = UDim2.new(0, 252, 0.5, -20)
 fireBtn.BackgroundColor3 = Color3.fromRGB(235, 75, 195)
 fireBtn.Text = "🫧 BLAST (F)"
 fireBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -93,13 +97,13 @@ fc.CornerRadius = UDim.new(0, 10)
 fc.Parent = fireBtn
 
 local boostBtn = Instance.new("TextButton")
-boostBtn.Size = UDim2.new(0, 90, 0, 40)
-boostBtn.Position = UDim2.new(0.80, 0, 0.5, -20)
+boostBtn.Size = UDim2.new(0, 94, 0, 40)
+boostBtn.Position = UDim2.new(0, 356, 0.5, -20)
 boostBtn.BackgroundColor3 = Color3.fromRGB(255, 165, 35)
 boostBtn.Text = "⚡ BOOST"
 boostBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 boostBtn.Font = Enum.Font.FredokaOne
-boostBtn.TextSize = 15
+boostBtn.TextSize = 14
 boostBtn.Parent = driveBar
 local bc = Instance.new("UICorner")
 bc.CornerRadius = UDim.new(0, 10)
@@ -212,7 +216,7 @@ RunService.Heartbeat:Connect(function()
 		if pad and pad.Parent then
 			local dx = cPos.X - pad.Position.X
 			local dz = cPos.Z - pad.Position.Z
-			if (dx * dx + dz * dz) <= 144 then
+			if math.abs(cPos.Y - pad.Position.Y) <= 12 and (dx * dx + dz * dz) <= 144 then
 				roadTurboUntil = now + 2.5
 				break
 			end
@@ -265,7 +269,7 @@ RunService.Heartbeat:Connect(function()
 		st.Color = Color3.fromRGB(255, 235, 70)
 	elseif orbitalActive then
 		boostBtn.BackgroundColor3 = boosting and Color3.fromRGB(255, 95, 50) or Color3.fromRGB(248, 195, 65)
-		boostBtn.Text = "🛰️ +30%"
+		boostBtn.Text = "⚡ BOOST+"
 		st.Color = Color3.fromRGB(248, 195, 65)
 	else
 		boostBtn.BackgroundColor3 = boosting and Color3.fromRGB(255, 95, 50) or Color3.fromRGB(255, 165, 35)

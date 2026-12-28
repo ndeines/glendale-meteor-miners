@@ -95,9 +95,11 @@ end
 
 local npcRecords = {}
 local playerLineIndex = {}
+local lastTalkTime = {}
 
 Players.PlayerRemoving:Connect(function(player)
 	playerLineIndex[player] = nil
+	lastTalkTime[player] = nil
 end)
 
 for _, spec in ipairs(NPC_SPECS) do
@@ -177,6 +179,14 @@ for _, spec in ipairs(NPC_SPECS) do
 	prompt.Parent = torso
 
 	prompt.Triggered:Connect(function(player)
+		local now = os.clock()
+		if lastTalkTime[player] and (now - lastTalkTime[player]) < 0.8 then return end
+		-- Skip accidental triggers while driving fast past HQ Plaza!
+		local char = player.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if hum and hum.SeatPart then return end
+		lastTalkTime[player] = now
+
 		local profile = PlayerState.Get(player)
 		local key = spec.Id
 		if not playerLineIndex[player] then playerLineIndex[player] = {} end
@@ -186,9 +196,11 @@ for _, spec in ipairs(NPC_SPECS) do
 		-- Context-aware V.S.A. mission alerts!
 		local msg = spec.Lines[((idx - 1) % #spec.Lines) + 1]
 		if CombatBridge.AlienJammerActive then
-			msg = "ALERT! The Alien Survey Saucer is jamming our Orbiting Drones! Pop the Probe-Bots to unlock 2x Clear-Sky Telemetry!"
+			msg = "ALERT! The Alien Survey Saucer is jamming our Sputnik Drones! Pop 6 hovering Probe-Bots with your Bubble Blaster for 2x Telemetry!"
 		elseif CombatBridge.IsBossActive and CombatBridge.IsBossActive() then
-			msg = "SEISMIC ALERT AT NIBLEY PARK! Cool down the Obsidian Core-Golem before its Zero-G Pulse goes off — teamwork wins the Orbital Beacon!"
+			msg = "SEISMIC ALERT AT NIBLEY PARK (East)! Blast the Seismic Core-Golem with your Bubble Blaster or Rover Cannon to unlock the Orbital Beacon!"
+		elseif spec.Id == "Vance" and idx == 1 and profile and profile.MeteorsMined == 0 and profile.Cash < 120 then
+			msg = "Welcome aboard, Junior Commander! Head West past the Hangar toward Mark Keppel Campus to drill your first Star-Ore, then sell it at the green Launch Bay!"
 		elseif idx == 1 and profile and profile.Rebirths > 0 then
 			msg = "Welcome back, Flight-" .. tostring(profile.Rebirths) .. " Commander! Your Apollo-Glendale Wing Rank is boosting every mission!"
 		end
@@ -237,14 +249,14 @@ RunService.Heartbeat:Connect(function(dt)
 
 	local parts, cframes = {}, {}
 
-	-- Gentle friendly wave on all 3 V.S.A. NPCs
+	-- Gentle friendly wave on all 3 V.S.A. NPCs (pivoted cleanly from shoulder joint!)
 	for _, r in ipairs(npcRecords) do
 		local wave = math.sin(elapsed * 2.6 + r.Phase) * math.rad(16)
 		table.insert(parts, r.ArmR)
-		table.insert(cframes, r.BaseCF * CFrame.new(1.45, 3.05, 0) * CFrame.Angles(math.rad(-25) + wave, 0, math.rad(12)))
+		table.insert(cframes, r.BaseCF * CFrame.new(1.45, 3.95, 0) * CFrame.Angles(math.rad(-25) + wave, 0, math.rad(12)) * CFrame.new(0, -0.9, 0))
 	end
 
-	-- Smooth JPL Deep-Space Radar Dish sweep over Verdugo Foothills!
+	-- Smooth JPL Deep-Space Radar Dish sweep over Verdugo Foothills (Feedhorn seated on dish normal!)
 	if radarDish and radarDish.Parent and radarPivot then
 		local yaw = elapsed * 0.45
 		local pivotCF = CFrame.new(radarPivot) * CFrame.Angles(0, yaw, 0)
@@ -252,7 +264,7 @@ RunService.Heartbeat:Connect(function(dt)
 		table.insert(cframes, pivotCF * CFrame.Angles(0, 0, math.rad(58)))
 		if radarFeed and radarFeed.Parent then
 			table.insert(parts, radarFeed)
-			table.insert(cframes, pivotCF * CFrame.new(5.5, 4.0, 0) * CFrame.Angles(0, 0, math.rad(-32)))
+			table.insert(cframes, pivotCF * CFrame.new(2.38, 3.82, 0) * CFrame.Angles(0, 0, math.rad(-32)))
 		end
 	end
 
