@@ -6,13 +6,13 @@
 local GameConfig = {}
 
 GameConfig.StartingCash = 0
-GameConfig.MaxActiveMeteors = 50
-GameConfig.MaxActiveMonsters = 16
+GameConfig.MaxActiveMeteors = 58
+GameConfig.MaxActiveMonsters = 18
 GameConfig.MaxDogsPerPlayerHardCap = 8
 GameConfig.DriveInSellBonus = 1.25   -- +25% Cash when driving your vehicle onto HQ Sell Pad!
 GameConfig.HappyPupSellBonus = 1.20  -- +20% Cash on HQ Sell when you've walked neighborhood dogs!
 
--- Glendale neighborhood zones (X: West=-600 to East=+600, Z: North=-460 to South=+450)
+-- Glendale neighborhood & Verdugo Mountains zones (X: West=-600 to East=+600, Z: North=-900 to South=+450)
 GameConfig.Zones = {
 	{
 		Id = "Keppel",
@@ -39,10 +39,42 @@ GameConfig.Zones = {
 		Color = Color3.fromRGB(255, 200, 50),
 	},
 	{
+		Id = "Observatory",
+		Name = "V.S.A. Observatory Peak",
+		MinX = -175, MaxX = 175,
+		MinZ = -905, MaxZ = -730,
+		Tier = 6,
+		Color = Color3.fromRGB(75, 235, 220),
+	},
+	{
+		Id = "Crater",
+		Name = "Starfall Crater Sanctuary",
+		MinX = -595, MaxX = -245,
+		MinZ = -905, MaxZ = -730,
+		Tier = 6,
+		Color = Color3.fromRGB(245, 95, 240),
+	},
+	{
+		Id = "Lookout",
+		Name = "Tongva Radio Peak",
+		MinX = 245, MaxX = 595,
+		MinZ = -905, MaxZ = -730,
+		Tier = 5,
+		Color = Color3.fromRGB(255, 165, 55),
+	},
+	{
+		Id = "UpperVerdugo",
+		Name = "Verdugo High Ridge",
+		MinX = -595, MaxX = 595,
+		MinZ = -905, MaxZ = -530,
+		Tier = 5,
+		Color = Color3.fromRGB(255, 125, 175),
+	},
+	{
 		Id = "Verdugo",
 		Name = "Verdugo Foothills",
-		MinX = -590, MaxX = 590,
-		MinZ = -465, MaxZ = -270,
+		MinX = -595, MaxX = 595,
+		MinZ = -530, MaxZ = -270,
 		Tier = 4,
 		Color = Color3.fromRGB(220, 95, 255),
 	},
@@ -310,9 +342,24 @@ end
 function GameConfig.GetGroundY(x, z)
 	if z >= -270 then
 		return 0
+	elseif z >= -430 then
+		return ((-270 - z) / 160) * 34
+	elseif z >= -530 then
+		return 34
+	elseif z >= -730 then
+		return 34 + ((-530 - z) / 200) * 38
+	else
+		return 72
 	end
-	local t = math.clamp((-270 - z) / 160, 0, 1)
-	return t * 34
+end
+
+function GameConfig.GetGroundPitch(z)
+	if z < -270 and z > -430 then
+		return math.atan2(34, 160)
+	elseif z < -530 and z > -730 then
+		return math.atan2(38, 200)
+	end
+	return 0
 end
 
 return GameConfig

@@ -53,7 +53,13 @@ local function isMonsterSpotClear(x, z)
 	if x >= -428 and x <= -404 and z >= 30 and z <= 54 then return false end
 	-- Keep Nibley Seismic Station (Scoutmaster Gus) clear!
 	if x >= 380 and x <= 402 and z >= -62 and z <= -42 then return false end
-	-- Keep all 26 Glendale homes clear!
+	-- Keep Verdugo Mountain landmarks (Trailhead Arch, Ranger Camp, Observatory, Starfall Crater, Tongva Lookout) clear!
+	if x >= -24 and x <= 24 and z >= -444 and z <= -424 then return false end
+	if x >= 136 and x <= 194 and z >= -474 and z <= -432 then return false end
+	if x >= -48 and x <= 48 and z >= -890 and z <= -802 then return false end
+	if x >= -488 and x <= -392 and z >= -892 and z <= -798 then return false end
+	if x >= 380 and x <= 510 and z >= -890 and z <= -798 then return false end
+	-- Keep all 26 Glendale residential lots clear!
 	for _, hc in ipairs(HOUSE_CENTERS) do
 		if math.abs(x - hc[1]) < 24 and math.abs(z - hc[2]) < 24 then
 			return false
@@ -93,7 +99,15 @@ local MONSTER_ZONES = {
 		ArmorColor = Color3.fromRGB(20, 18, 28),
 		SpikeColor = Color3.fromRGB(85, 24, 115),
 		EyeColor = Color3.fromRGB(255, 40, 115),
-		MinX = -460, MaxX = 460, MinZ = -425, MaxZ = -295,
+		MinX = -480, MaxX = 480, MinZ = -690, MaxZ = -295,
+	},
+	{
+		Name = "Summit Rift Stalker",
+		HP = 2400, Reward = 850, Scale = 1.72,
+		ArmorColor = Color3.fromRGB(18, 24, 36),
+		SpikeColor = Color3.fromRGB(48, 175, 185),
+		EyeColor = Color3.fromRGB(255, 90, 235),
+		MinX = -510, MaxX = 510, MinZ = -875, MaxZ = -745,
 	},
 }
 

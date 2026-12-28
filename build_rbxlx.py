@@ -8,6 +8,7 @@ Nibley Park to the East, Verdugo Foothills to the North, Brand Blvd HQ in the ce
 
 import math
 import os
+import random
 from xml.sax.saxutils import escape
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -180,6 +181,161 @@ def make_wedge(name, pos, size, rgb, material="SmoothPlastic", rot=(0.0, 0.0, 0.
         rot=rot,
         can_collide=can_collide,
         cls_name="WedgePart",
+    )
+
+
+def verdugo_ground_y(z):
+    """Exact elevation matching GameConfig.GetGroundY(x, z) across all 4 Verdugo Mountain tiers."""
+    if z >= -270.0:
+        return 0.0
+    if z >= -430.0:
+        return ((-270.0 - z) / 160.0) * 34.0
+    if z >= -530.0:
+        return 34.0
+    if z >= -730.0:
+        return 34.0 + ((-530.0 - z) / 200.0) * 38.0
+    return 72.0
+
+
+def verdugo_slope_m(z):
+    """Returns dy/(-dz) slope grade at z (0.0 on flat plateaus, positive on north-rising slopes)."""
+    if -430.0 < z < -270.0:
+        return 34.0 / 160.0
+    if -730.0 < z < -530.0:
+        return 38.0 / 200.0
+    return 0.0
+
+
+def hill_basis(m, dx, dz):
+    """Returns right-handed orthonormal basis (right, up, fwd) lying flush on a north-rising slope."""
+    up_norm = math.hypot(1.0, m)
+    up = (0.0, 1.0 / up_norm, m / up_norm)
+    fx, fy, fz = dx, -m * dz, dz
+    flen = math.sqrt(fx * fx + fy * fy + fz * fz)
+    if flen < 1e-6:
+        fwd = (0.0, 0.0, 1.0)
+    else:
+        fwd = (fx / flen, fy / flen, fz / flen)
+    right = (
+        up[1] * fwd[2] - up[2] * fwd[1],
+        up[2] * fwd[0] - up[0] * fwd[2],
+        up[0] * fwd[1] - up[1] * fwd[0],
+    )
+    return right, up, fwd
+
+
+def make_oriented_part(
+    name,
+    pos,
+    size,
+    rgb,
+    right,
+    up,
+    fwd,
+    material="Ground",
+    shape="Block",
+    anchored=True,
+    can_collide=False,
+    transparency=0.0,
+    cast_shadow=False,
+):
+    cf = (
+        f'<CoordinateFrame name="CFrame">'
+        f'<X>{pos[0]:.4f}</X><Y>{pos[1]:.4f}</Y><Z>{pos[2]:.4f}</Z>'
+        f'<R00>{right[0]:.6f}</R00><R01>{up[0]:.6f}</R01><R02>{fwd[0]:.6f}</R02>'
+        f'<R10>{right[1]:.6f}</R10><R11>{up[1]:.6f}</R11><R12>{fwd[1]:.6f}</R12>'
+        f'<R20>{right[2]:.6f}</R20><R21>{up[2]:.6f}</R21><R22>{fwd[2]:.6f}</R22>'
+        f'</CoordinateFrame>'
+    )
+    props = [
+        f'<bool name="Anchored">{"true" if anchored else "false"}</bool>',
+        f'<bool name="CanCollide">{"true" if can_collide else "false"}</bool>',
+        f'<bool name="CastShadow">{"true" if cast_shadow else "false"}</bool>',
+        cf,
+        f'<Color3uint8 name="Color3uint8">{color3uint8(*rgb)}</Color3uint8>',
+        f'<token name="Material">{MAT[material]}</token>',
+        f'<float name="Transparency">{transparency:.3f}</float>',
+        '<token name="TopSurface">0</token>',
+        '<token name="BottomSurface">0</token>',
+        '<token name="FrontSurface">0</token>',
+        '<token name="BackSurface">0</token>',
+        '<token name="LeftSurface">0</token>',
+        '<token name="RightSurface">0</token>',
+        f'<Vector3 name="size"><X>{size[0]:.4f}</X><Y>{size[1]:.4f}</Y><Z>{size[2]:.4f}</Z></Vector3>',
+        f'<token name="shape">{SHAPE[shape]}</token>',
+    ]
+    return XmlNode("Part", name, props)
+
+
+def add_hill_patch(folder, name, cx, cz, width, length, yaw_deg, rgb, material="LeafyGrass", lift=0.08):
+    """Places a thin non-colliding textured ground patch mathematically flush on any hill slope or plateau."""
+    m = verdugo_slope_m(cz)
+    yaw = math.radians(yaw_deg)
+    right, up, fwd = hill_basis(m, math.sin(yaw), math.cos(yaw))
+    by = verdugo_ground_y(cz)
+    pos = (cx + up[0] * lift, by + up[1] * lift, cz + up[2] * lift)
+    folder.add(
+        make_oriented_part(
+            name,
+            pos,
+            (width, 0.12, length),
+            rgb,
+            right,
+            up,
+            fwd,
+            material=material,
+            can_collide=False,
+            cast_shadow=False,
+        )
+    )
+
+
+def add_dirt_road_segment(folder, name, p1, p2, width=20.0, lift=0.20, overlap=5.0):
+    """Connects two (x, z) points on the same hillside tier with a flush graded dirt road + sandy crown."""
+    x1, z1 = p1
+    x2, z2 = p2
+    y1, y2 = verdugo_ground_y(z1), verdugo_ground_y(z2)
+    cz = 0.5 * (z1 + z2)
+    m = verdugo_slope_m(cz)
+    dx, dz = x2 - x1, z2 - z1
+    dy = y2 - y1
+    seg_len = math.sqrt(dx * dx + dy * dy + dz * dz)
+    if seg_len < 1.0:
+        return
+    right, up, fwd = hill_basis(m, dx, dz)
+    mx, my, mz = 0.5 * (x1 + x2), 0.5 * (y1 + y2), 0.5 * (z1 + z2)
+    # Main graded decomposed-granite dirt fire road
+    pos_main = (mx + up[0] * lift, my + up[1] * lift, mz + up[2] * lift)
+    folder.add(
+        make_oriented_part(
+            f"{name}_Dirt",
+            pos_main,
+            (width, 0.14, seg_len + overlap),
+            (172, 134, 92),
+            right,
+            up,
+            fwd,
+            material="Ground",
+            can_collide=False,
+            cast_shadow=False,
+        )
+    )
+    # Lighter sandy center crown for dual-track California motorway realism
+    crown_lift = lift + 0.04
+    pos_crown = (mx + up[0] * crown_lift, my + up[1] * crown_lift, mz + up[2] * crown_lift)
+    folder.add(
+        make_oriented_part(
+            f"{name}_Crown",
+            pos_crown,
+            (width * 0.34, 0.10, seg_len + overlap * 0.6),
+            (196, 166, 122),
+            right,
+            up,
+            fwd,
+            material="Sand",
+            can_collide=False,
+            cast_shadow=False,
+        )
     )
 
 
@@ -676,7 +832,7 @@ def make_glendale_apartment(
 def build_glendale_map(workspace_node):
     gmap = workspace_node.add(make_folder("GlendaleMap"))
 
-    # 1. BASE VALLEY FLOOR (1220 x 920 studs: West=-610..East=+610, North=-460..South=+460)
+    # 1. BASE VALLEY FLOOR (1220 x 1360 studs: West=-610..East=+610, North=-905..South=+460)
     ground_folder = gmap.add(make_folder("GroundAndBounds"))
     ground_folder.add(
         make_part(
@@ -689,9 +845,9 @@ def build_glendale_map(workspace_node):
     )
     # Invisible perimeter walls so vehicles can never fall into the void
     for bname, bpos, bsize in [
-        ("BoundWest", (-608, 35, 0), (12, 80, 940)),
-        ("BoundEast", (608, 35, 0), (12, 80, 940)),
-        ("BoundNorth", (0, 65, -455), (1240, 90, 12)),
+        ("BoundWest", (-608, 70, -225), (12, 160, 1380)),
+        ("BoundEast", (608, 70, -225), (12, 160, 1380)),
+        ("BoundNorth", (0, 120, -904), (1240, 160, 12)),
         ("BoundSouth", (0, 35, 455), (1240, 80, 12)),
     ]:
         ground_folder.add(make_part(bname, bpos, bsize, (150, 150, 150), transparency=1.0))
@@ -701,44 +857,203 @@ def build_glendale_map(workspace_node):
         make_part("SouthRetainingWall", (0, 3.5, 446), (1200, 7.0, 6.0), (185, 180, 170), material="Concrete")
     )
 
-    # 2. VERDUGO FOOTHILLS (North Rim: Z = -270 to -450, smooth driveable slope matching GameConfig.GetGroundY!)
+    # 2. EXPANDED VERDUGO MOUNTAINS (Z = -270 to -906, 4 smooth tiers rising to Y = 72!)
     hills = gmap.add(make_folder("VerdugoFoothills"))
-    # Main driveable slope wedge: length 160 (Z=-270 low to Z=-430 high), height 34 (Y=0 to Y=34)
-    # WedgePart rises from -Z to +Z by default, so rotate 180 deg around Y to rise toward -Z (North)!
+
+    # Tier A: Lower Verdugo Foothills slope (Z=-270.. -430, Y=0 -> 34, 12.0 deg grade)
     hills.add(
         make_wedge(
-            "VerdugoSlopeMain",
+            "VerdugoSlopeLower",
             (0, 17.0, -350.0),
             (1200, 34.0, 160.0),
-            (142, 134, 86),
+            (146, 138, 86),
             material="Grass",
             rot=(0, 180, 0),
         )
     )
-    # Scenic summit plateau along the top of the Verdugo ridge (Z=-430 to -455, Y=34)
+    # Tier B: Mid-Ridge Chaparral Terrace (Z=-430..-530, flat Y=34)
+    hills.add(
+        make_part(
+            "VerdugoMidTerrace",
+            (0, 17.0, -480.0),
+            (1200, 34.0, 100.0),
+            (134, 128, 82),
+            material="LeafyGrass",
+        )
+    )
+    # Tier C: Upper Verdugo Mountain climb (Z=-530..-730, Y=34 -> 72, gentle 10.7 deg grade)
+    hills.add(
+        make_part(
+            "VerdugoSlopeUpperBase",
+            (0, 17.0, -630.0),
+            (1200, 34.0, 200.0),
+            (118, 110, 88),
+            material="Rock",
+        )
+    )
+    hills.add(
+        make_wedge(
+            "VerdugoSlopeUpper",
+            (0, 53.0, -630.0),
+            (1200, 38.0, 200.0),
+            (142, 128, 88),
+            material="Ground",
+            rot=(0, 180, 0),
+        )
+    )
+    # Tier D: High Verdugo Summit Plateau (Z=-730..-906, flat Y=72 overlooking all of Glendale!)
     hills.add(
         make_part(
             "VerdugoSummitPlateau",
-            (0, 17.0, -442.5),
-            (1200, 34.0, 26.0),
-            (132, 124, 82),
-            material="Ground",
+            (0, 36.0, -818.0),
+            (1200, 72.0, 176.0),
+            (142, 134, 94),
+            material="Grass",
         )
     )
-    # Dramatic decorative mountain peaks behind the northern boundary for California skyline feel!
-    for idx, (px, ph, pw) in enumerate([(-430, 95, 290), (-140, 125, 320), (180, 115, 310), (450, 100, 280)]):
+
+    # Dramatic multi-toned Verdugo mountain backdrop peaks behind the summit boundary!
+    backdrop_peaks = [
+        (-470, 125, 300, (124, 118, 92), "Rock"),
+        (-215, 160, 320, (136, 122, 90), "Sandstone"),
+        (35,   175, 340, (118, 114, 94), "Slate"),
+        (285,  150, 310, (132, 122, 88), "Rock"),
+        (490,  120, 280, (120, 118, 86), "Rock"),
+    ]
+    for idx, (px, ph, pw, prgb, pmat) in enumerate(backdrop_peaks):
         hills.add(
             make_wedge(
                 f"VerdugoPeak{idx}",
-                (px, 34 + ph / 2, -478),
-                (pw, ph, 70),
-                (120, 115, 82),
-                material="Rock",
+                (px, 72.0 + ph / 2.0, -938.0),
+                (pw, ph, 86.0),
+                prgb,
+                material=pmat,
                 rot=(0, 180, 0),
                 can_collide=False,
             )
         )
-    # 2 Neon Turbo Stunt Ramps on the foothills (flush north entry at Y=18.7 + solid rock pier under launch!)
+
+    # 2A. ORGANIC GROUND TEXTURE VARIABILITY (Multi-material chaparral, golden grass, shale, granite & ochre scree!)
+    textures_folder = hills.add(make_folder("HillsideTextures"))
+    rng = random.Random(2026063)
+    hill_swatches = [
+        ("Grass",      (168, 154, 90)),   # Sun-baked California golden grass
+        ("Grass",      (152, 144, 80)),   # Warm hillside dry grass
+        ("LeafyGrass", (92, 116, 70)),    # Deep Verdugo sagebrush scrub
+        ("LeafyGrass", (108, 128, 82)),   # Coastal chaparral green
+        ("Ground",     (160, 128, 90)),   # Dusty ochre fire-break earth
+        ("Sand",       (182, 156, 114)),  # Decomposed granite (DG) gravel patch
+        ("Sandstone",  (166, 142, 106)),  # Layered ochre foothill rock bed
+        ("Rock",       (136, 128, 116)),  # Exposed Verdugo granite shelf
+        ("Slate",      (112, 106, 102)),  # Dark canyon shale outcrop
+    ]
+    # (tier_name, z_min, z_max, count, min_dim, max_dim)
+    texture_bands = [
+        ("Lower",  -416, -284, 22, 34, 78),
+        ("Mid",    -516, -444, 14, 34, 70),
+        ("Upper",  -714, -546, 24, 38, 88),
+        ("Summit", -886, -746, 18, 36, 82),
+    ]
+    patch_counter = 0
+    for band_name, z_lo, z_hi, count, min_d, max_d in texture_bands:
+        for idx in range(count):
+            patch_counter += 1
+            # Spread evenly across X with natural jitter so no big bare strip remains
+            base_x = -540.0 + (1080.0 * (idx + 0.5) / count)
+            cx = max(-545.0, min(545.0, base_x + rng.uniform(-38.0, 38.0)))
+            pw = rng.uniform(min_d, max_d)
+            pl = rng.uniform(min_d * 0.72, max_d * 0.85)
+            # Clamp cz so rotated patch corners never cross a slope hinge!
+            half_span = 0.5 * math.hypot(pw, pl)
+            safe_lo = min(z_hi - 4.0, z_lo + half_span * 0.65)
+            safe_hi = max(safe_lo, z_hi - half_span * 0.65)
+            cz = rng.uniform(safe_lo, safe_hi)
+            yaw = rng.uniform(-75.0, 75.0)
+            mat, rgb = hill_swatches[(patch_counter * 7 + idx) % len(hill_swatches)]
+            # Staggered vertical lift (0.05..0.11) prevents Z-fighting where organic patches overlap
+            lift = 0.05 + (patch_counter % 4) * 0.018
+            add_hill_patch(
+                textures_folder,
+                f"Patch_{band_name}_{idx+1}",
+                cx,
+                cz,
+                pw,
+                pl,
+                yaw,
+                rgb,
+                material=mat,
+                lift=lift,
+            )
+
+    # 2B. VERDUGO MOTORWAY — CONNECTED WINDING DIRT FIRE ROAD NETWORK!
+    dirt_roads = hills.add(make_folder("VerdugoDirtRoads"))
+    dirt_segments = [
+        # Lower Foothill Climbs (connect directly to Kenneth Rd at Z=-268!)
+        ("LowerWest",      (-380, -268), (-355, -430), 20.0),
+        ("LowerCenter",    (0,    -268), (0,    -430), 22.0),
+        ("LowerEast",      (360,  -268), (355,  -430), 20.0),
+        # Mid-Ridge Crossroads Terrace (Y=34)
+        ("MidEntryW",      (-355, -430), (-370, -480), 20.0),
+        ("MidEntryC",      (0,    -430), (0,    -480), 22.0),
+        ("MidEntryE",      (355,  -430), (370,  -480), 20.0),
+        ("MidRidgeW",      (-470, -480), (0,    -480), 20.0),
+        ("MidRidgeE",      (0,    -480), (470,  -480), 20.0),
+        ("MidExitW",       (-370, -480), (-425, -530), 19.0),
+        ("MidExitC",       (0,    -480), (-70,  -530), 20.0),
+        ("MidExitE",       (370,  -480), (425,  -530), 19.0),
+        # Upper Mountain Switchback Climbs (Z=-530..-730, Y=34 -> 72)
+        ("UpperWest1",     (-425, -530), (-255, -630), 19.0),
+        ("UpperWest2",     (-255, -630), (-425, -730), 19.0),
+        ("UpperCenter1",   (-70,  -530), (85,   -630), 20.0),
+        ("UpperCenter2",   (85,   -630), (0,    -730), 20.0),
+        ("UpperEast1",     (425,  -530), (260,  -630), 19.0),
+        ("UpperEast2",     (260,  -630), (425,  -730), 19.0),
+        # High Summit Panorama Motorway & Landmark Spurs (Y=72)
+        ("SummitEntryW",   (-425, -730), (-435, -768), 20.0),
+        ("SummitEntryC",   (0,    -730), (0,    -768), 22.0),
+        ("SummitEntryE",   (425,  -730), (435,  -768), 20.0),
+        ("SummitHwyW",     (-465, -768), (0,    -768), 20.0),
+        ("SummitHwyE",     (0,    -768), (465,  -768), 20.0),
+        ("SpurCrater",     (-435, -768), (-435, -804), 18.0),
+        ("SpurObservatory",(0,    -768), (0,    -808), 22.0),
+        ("SpurLookout",    (435,  -768), (435,  -804), 18.0),
+    ]
+    for sname, sp1, sp2, sw in dirt_segments:
+        add_dirt_road_segment(dirt_roads, sname, sp1, sp2, width=sw)
+
+    # Rustic wooden trailhead mileposts along key switchback bends (non-colliding, shadow-free!)
+    trail_posts = [
+        (-368, -280), (14, -280), (374, -280),
+        (-386, -468), (16, -468), (386, -468),
+        (-240, -630), (100, -630), (245, -630),
+        (-452, -756), (18, -756), (452, -756),
+    ]
+    for idx, (tx, tz) in enumerate(trail_posts):
+        ty = verdugo_ground_y(tz)
+        dirt_roads.add(
+            make_part(
+                f"TrailPost_{idx+1}",
+                (tx, ty + 2.4, tz),
+                (0.9, 4.8, 0.9),
+                (128, 86, 52),
+                material="Wood",
+                can_collide=False,
+                cast_shadow=False,
+            )
+        )
+        dirt_roads.add(
+            make_part(
+                f"TrailMarker_{idx+1}",
+                (tx, ty + 4.2, tz),
+                (1.05, 0.7, 1.05),
+                (255, 205, 55),
+                material="Neon",
+                can_collide=False,
+                cast_shadow=False,
+            )
+        )
+
+    # 2C. STUNT RAMPS (2 Classic Lower Foothill Ramps + 1 Epic 72-Stud Summit Sky-Jump Ramp!)
     for idx, rx in enumerate((-240, 240)):
         hills.add(
             make_part(
@@ -759,28 +1074,238 @@ def build_glendale_map(workspace_node):
                 rot=(0, 0, 0),  # Faces South so driving downhill launches you over Glendale!
             )
         )
-    # Foothill boulders & chaparral trees
-    for bx, bz in [(-490, -320), (-360, -370), (-110, -395), (90, -365), (340, -380), (490, -330)]:
-        by = max(0.0, min(1.0, (-270 - bz) / 160.0)) * 34.0
+    # Summit Sky-Jump Ramp perched on the high ridge rim overlooking the entire Glendale valley!
+    hills.add(
+        make_part(
+            "SummitJumpBase",
+            (115, 72.5, -738.0),
+            (24, 1.2, 28),
+            (118, 114, 108),
+            material="Rock",
+        )
+    )
+    hills.add(
+        make_wedge(
+            "SummitSkyJump",
+            (115, 77.4, -738.0),
+            (22, 8.8, 26),
+            (45, 235, 225),
+            material="Neon",
+            rot=(0, 0, 0),  # Launches South from Y=72 down across the Verdugo Mountains!
+        )
+    )
+
+    # 2D. VERDUGO BOULDERS & CHAPARRAL SHRUBS (Varied across all 4 hill tiers, clear of dirt roads!)
+    boulder_specs = [
+        # Lower slope
+        (-490, -320, 12, 8, 10), (-150, -330, 10, 7, 9), (145, -340, 11, 7.5, 10), (490, -330, 13, 8.5, 11),
+        (-465, -395, 10, 6.5, 9), (-110, -395, 12, 8, 10), (115, -395, 10, 7, 9), (470, -390, 11, 7, 10),
+        # Mid-Terrace
+        (-520, -455, 14, 9, 12), (-205, -455, 11, 7, 9), (515, -460, 13, 8.5, 11),
+        # Upper slope
+        (-515, -585, 15, 10, 13), (-165, -600, 13, 8.5, 11), (175, -605, 14, 9, 12), (515, -595, 15, 10, 12),
+        (-495, -685, 13, 8.5, 11), (-165, -695, 12, 8, 10), (195, -690, 14, 9, 11), (515, -685, 14, 9.5, 12),
+        # Summit rim rocks
+        (-545, -805, 16, 11, 14), (-225, -830, 14, 9, 12), (225, -835, 15, 10, 13), (545, -810, 16, 11, 14),
+    ]
+    for idx, (bx, bz, bw, bh, bd) in enumerate(boulder_specs):
+        by = verdugo_ground_y(bz)
+        b_rgb = (146, 136, 118) if idx % 3 == 0 else ((128, 122, 112) if idx % 3 == 1 else (158, 138, 108))
+        b_mat = "Sandstone" if idx % 3 == 2 else "Rock"
         hills.add(
             make_part(
-                "FoothillBoulder",
-                (bx, by + 3.5, bz),
-                (12, 8, 10),
-                (148, 138, 122),
-                material="Rock",
+                f"FoothillBoulder_{idx+1}",
+                (bx, by + bh * 0.42, bz),
+                (bw, bh, bd),
+                b_rgb,
+                material=b_mat,
                 shape="Ball",
             )
         )
+    # Low chaparral sagebrush bushes (non-colliding, shadow-free, natural California hillside color!)
+    shrub_spots = [
+        (-440, -305), (-295, -365), (-85, -315), (95, -315), (295, -365), (440, -305),
+        (-495, -505), (-260, -505), (-95, -455), (275, -505), (495, -505),
+        (-340, -575), (-140, -560), (145, -560), (355, -575),
+        (-310, -680), (-110, -675), (145, -680), (320, -680),
+        (-285, -795), (-165, -795), (175, -795), (295, -795),
+    ]
+    for idx, (sx, sz) in enumerate(shrub_spots):
+        sy = verdugo_ground_y(sz)
+        s_rgb = (78, 108, 62) if idx % 2 == 0 else (98, 122, 74)
+        hills.add(
+            make_part(
+                f"ChaparralShrub_{idx+1}",
+                (sx, sy + 2.0, sz),
+                (8.5, 4.8, 8.0),
+                s_rgb,
+                material="LeafyGrass",
+                shape="Ball",
+                can_collide=False,
+                cast_shadow=False,
+            )
+        )
+
+    # 2E. VERDUGO MOTORWAY TRAILHEAD ARCH (Frames Center Fire Road at Y=34 with 20-stud drive-through clearance!)
+    arch = hills.add(make_folder("VerdugoTrailheadArch"))
+    arch.add(make_part("ArchPostL", (-17, 45.0, -434), (2.4, 22.0, 2.4), (118, 76, 44), material="Wood"))
+    arch.add(make_part("ArchPostR", (17, 45.0, -434), (2.4, 22.0, 2.4), (118, 76, 44), material="Wood"))
+    arch_beam = make_part("ArchSignBoard", (0, 56.5, -434), (42.0, 7.2, 2.6), (48, 30, 68), material="SmoothPlastic")
+    add_surface_sign(arch_beam, "VERDUGO MOUNTAINS\nMOTORWAY • OBSERVATORY • CRATER", bg_rgb=(48, 28, 74), text_rgb=(255, 225, 95), face="Back")
+    add_surface_sign(arch_beam, "GLENDALE VALLEY OVERLOOK", bg_rgb=(32, 76, 86), text_rgb=(255, 238, 120), face="Front")
+    arch.add(arch_beam)
+
+    # 2F. MID-RIDGE RANGER CAMP & TRAIL CROSSROADS (X=+165, Z=-454, Y=34)
+    camp = hills.add(make_folder("MidRidgeRangerCamp"))
+    camp.add(make_part("CampPad", (165, 34.15, -454), (44, 0.3, 30), (178, 150, 112), material="Sand", cast_shadow=False))
+    # Wooden shade ramada
+    for px, pz in [(149, -462), (165, -462), (149, -448), (165, -448)]:
+        camp.add(make_part("RamadaPost", (px, 39.5, pz), (1.2, 11.0, 1.2), (122, 82, 48), material="Wood"))
+    camp.add(make_part("RamadaRoof", (157, 45.4, -455), (20.0, 1.0, 18.0), (156, 98, 56), material="WoodPlanks"))
+    # Camp picnic table & supply crates
+    camp.add(make_part("CampTableTop", (157, 37.2, -455), (8.0, 0.6, 4.0), (148, 102, 62), material="WoodPlanks"))
+    camp.add(make_part("CampCrateA", (175, 35.8, -461), (3.8, 3.6, 3.8), (196, 138, 56), material="WoodPlanks"))
+    camp.add(make_part("CampCrateB", (180, 35.4, -459), (3.0, 2.8, 3.0), (46, 146, 148), material="Metal"))
+    # Stone campfire ring with glowing warm embers
+    camp.add(make_part("CampfireRing", (176, 34.8, -447), (1.4, 6.2, 6.2), (128, 122, 114), material="Rock", shape="Cylinder", rot=(0, 0, 90)))
+    camp.add(make_part("CampfireGlow", (176, 35.1, -447), (0.8, 3.6, 3.6), (255, 128, 35), material="Neon", shape="Cylinder", rot=(0, 0, 90), can_collide=False, cast_shadow=False))
     make_landmark_sign(
-        hills,
-        "VerdugoSign",
-        (0, 34.0, -432),
-        46,
-        10,
-        "VERDUGO FOOTHILLS - COSMIC METEORS!",
-        bg_rgb=(55, 26, 78),
-        text_rgb=(255, 120, 235),
+        camp,
+        "CrossroadsSign",
+        (165, 34.0, -440),
+        34,
+        8,
+        "VERDUGO RANGER CAMP\n<-- CRATER | OBSERVATORY ^ | RADIO PEAK -->",
+        bg_rgb=(54, 82, 54),
+        text_rgb=(255, 236, 120),
+        rot_y=180,
+    )
+
+    # 2G. DISTANT SPECIAL LOCATION 1: V.S.A. OBSERVATORY PEAK (Center Summit: X=0, Z=-848, Y=72)
+    obs = hills.add(make_folder("VSAObservatoryPeak"))
+    obs.add(make_part("ObsPlazaDeck", (0, 72.4, -846), (78, 0.8, 68), (218, 214, 204), material="Concrete"))
+    obs.add(make_part("ObsTealRing", (0, 72.85, -848), (0.2, 48, 48), (36, 188, 178), material="Neon", shape="Cylinder", rot=(0, 0, 90), can_collide=False, cast_shadow=False))
+    # Main cylindrical mid-century observatory drum + white hemispherical dome!
+    obs.add(make_part("ObsTowerBase", (0, 84.0, -848), (24.0, 38.0, 38.0), (242, 238, 228), material="Concrete", shape="Cylinder", rot=(0, 0, 90)))
+    obs.add(make_part("ObsTrimBand", (0, 95.5, -848), (2.2, 40.2, 40.2), (36, 152, 156), material="SmoothPlastic", shape="Cylinder", rot=(0, 0, 90)))
+    obs.add(make_part("ObsDome", (0, 97.5, -848), (38.0, 34.0, 38.0), (248, 248, 252), material="SmoothPlastic", shape="Ball"))
+    # Dark dome shutter slit & gleaming brass/silver telescope tube aiming South & skyward!
+    obs.add(make_part("ObsShutterSlit", (0, 106.0, -834), (6.5, 16.0, 12.0), (34, 42, 56), material="Metal", rot=(-32, 0, 0), can_collide=False))
+    obs.add(make_part("ObsTelescopeTube", (0, 111.0, -830.0), (20.0, 4.6, 4.6), (225, 188, 76), material="Metal", shape="Cylinder", rot=(0, -90, 36), can_collide=False))
+    obs.add(make_part("ObsTelescopeLens", (0, 117.0, -821.8), (1.0, 4.2, 4.2), (85, 230, 255), material="Neon", shape="Cylinder", rot=(0, -90, 36), can_collide=False, cast_shadow=False))
+    # Side Mission Telemetry Wing + glowing console windows
+    obs.add(make_part("ObsControlWing", (-26, 78.5, -848), (22, 13, 18), (228, 232, 236), material="Concrete"))
+    obs.add(make_part("ObsWingRoof", (-26, 85.6, -848), (24, 1.4, 20), (36, 152, 156), material="SmoothPlastic"))
+    obs.add(make_part("ObsWingGlass", (-26, 79.5, -838.8), (15, 5.2, 0.4), (95, 225, 245), material="Neon", transparency=0.2, can_collide=False, cast_shadow=False))
+    # Towering Golden Sky-Beacon Spire (visible all the way from Brand Blvd HQ!)
+    obs.add(make_part("ObsBeaconMast", (26, 98.0, -856), (52.0, 2.2, 2.2), (218, 224, 232), material="Metal", shape="Cylinder", rot=(0, 0, 90)))
+    obs.add(make_part("ObsBeaconOrb", (26, 126.0, -856), (6.8, 6.8, 6.8), (255, 215, 75), material="Neon", shape="Ball", can_collide=False, cast_shadow=False))
+    obs.add(make_part("ObsDishMount", (26, 86.0, -842), (10.0, 2.0, 10.0), (188, 194, 202), material="Metal"))
+    obs.add(make_part("ObsRadarDish", (26, 91.0, -840), (2.0, 12.0, 12.0), (242, 244, 248), material="SmoothPlastic", shape="Cylinder", rot=(0, 0, 48), can_collide=False))
+    make_landmark_sign(
+        obs,
+        "ObservatorySign",
+        (0, 72.0, -812),
+        42,
+        9,
+        "V.S.A. OBSERVATORY PEAK\nTIER 6 RIFT CORES & SKY-JUMP!",
+        bg_rgb=(20, 44, 68),
+        text_rgb=(85, 245, 230),
+        rot_y=180,
+    )
+
+    # 2H. DISTANT SPECIAL LOCATION 2: STARFALL CRATER SANCTUARY (West Summit: X=-440, Z=-848, Y=72)
+    crater = hills.add(make_folder("StarfallCraterSanctuary"))
+    crater.add(make_part("CraterFloor", (-440, 72.3, -848), (0.6, 76.0, 76.0), (46, 42, 54), material="Slate", shape="Cylinder", rot=(0, 0, 90), cast_shadow=False))
+    crater.add(make_part("CraterGlowCore", (-440, 72.65, -848), (0.25, 28.0, 28.0), (225, 75, 235), material="Neon", shape="Cylinder", rot=(0, 0, 90), can_collide=False, cast_shadow=False))
+    # Jagged basalt crater rim boulders + glowing Star-Crystal Spires encircling the impact basin!
+    for rim_i in range(10):
+        ang = rim_i * 36.0
+        rad = math.radians(ang)
+        rx = -440.0 + math.sin(rad) * 37.0
+        rz = -848.0 + math.cos(rad) * 37.0
+        # Leave a clear vehicle entrance gap facing South toward the dirt spur!
+        if abs(ang) < 25.0 or abs(ang - 360.0) < 25.0:
+            continue
+        crater.add(
+            make_part(
+                f"CraterRim_{rim_i}",
+                (rx, 77.5, rz),
+                (15.0, 12.0, 11.0),
+                (64, 58, 72),
+                material="Rock",
+                rot=(18, ang, 0),
+            )
+        )
+    for cry_i in range(6):
+        ang = 35.0 + cry_i * 58.0
+        rad = math.radians(ang)
+        cx = -440.0 + math.sin(rad) * 28.0
+        cz = -848.0 + math.cos(rad) * 28.0
+        c_rgb = (245, 80, 235) if cry_i % 2 == 0 else (75, 235, 255)
+        crater.add(
+            make_part(
+                f"StarCrystal_{cry_i}",
+                (cx, 81.5, cz),
+                (4.2, 18.0, 4.2),
+                c_rgb,
+                material="Neon",
+                rot=(22, ang, 10),
+                can_collide=False,
+                cast_shadow=False,
+            )
+        )
+    # Crashed Vintage V.S.A. Explorer-9 Space Probe half-buried in the crater center!
+    crater.add(make_part("ProbeBody", (-440, 77.0, -848), (11.0, 7.6, 7.6), (220, 224, 232), material="Metal", shape="Cylinder", rot=(0, 30, 62)))
+    crater.add(make_part("ProbeGoldFoil", (-437, 79.8, -846), (3.2, 8.2, 8.2), (242, 192, 58), material="Metal", shape="Cylinder", rot=(0, 30, 62)))
+    crater.add(make_part("ProbeWingL", (-447, 77.5, -851), (11.0, 0.5, 4.5), (38, 78, 152), material="Glass", rot=(15, 24, -18), can_collide=False))
+    crater.add(make_part("ProbeWingR", (-433, 76.2, -845), (10.0, 0.5, 4.5), (38, 78, 152), material="Glass", rot=(-12, 28, 22), can_collide=False))
+    crater.add(make_part("ProbeBeacon", (-435, 83.2, -845), (2.6, 2.6, 2.6), (255, 165, 40), material="Neon", shape="Ball", can_collide=False, cast_shadow=False))
+    make_landmark_sign(
+        crater,
+        "CraterSign",
+        (-440, 72.0, -808),
+        38,
+        9,
+        "STARFALL CRATER SANCTUARY\nEXPLORER-9 IMPACT SITE!",
+        bg_rgb=(66, 22, 86),
+        text_rgb=(255, 145, 245),
+        rot_y=180,
+    )
+
+    # 2I. DISTANT SPECIAL LOCATION 3: TONGVA RADIO PEAK & FIRE LOOKOUT (East Summit: X=+440, Z=-848, Y=72)
+    lookout = hills.add(make_folder("TongvaRadioPeak"))
+    lookout.add(make_part("LookoutPad", (442, 72.25, -846), (116, 0.5, 66), (176, 154, 122), material="Sand", cast_shadow=False))
+    # Iconic Glendale Red-and-White Broadcast Radio Tower (68 studs tall -> tip at Y=142, visible from Nibley Park!)
+    lookout.add(make_part("RadioBase", (450, 75.0, -856), (14, 6.0, 14), (168, 166, 160), material="Concrete"))
+    for seg_i in range(6):
+        seg_w = max(2.2, 8.8 - seg_i * 1.15)
+        seg_y = 83.0 + seg_i * 10.0
+        seg_rgb = (224, 58, 48) if seg_i % 2 == 0 else (244, 244, 248)
+        lookout.add(make_part(f"RadioTowerSeg_{seg_i}", (450, seg_y, -856), (seg_w, 10.0, seg_w), seg_rgb, material="Metal"))
+    lookout.add(make_part("RadioDishL", (444, 118.0, -856), (1.8, 7.5, 7.5), (242, 244, 248), material="SmoothPlastic", shape="Cylinder", can_collide=False))
+    lookout.add(make_part("RadioDishR", (456, 108.0, -856), (1.8, 7.5, 7.5), (242, 244, 248), material="SmoothPlastic", shape="Cylinder", can_collide=False))
+    lookout.add(make_part("RadioAviationBeacon", (450, 140.5, -856), (4.6, 4.6, 4.6), (255, 55, 55), material="Neon", shape="Ball", can_collide=False, cast_shadow=False))
+    # Classic Timber Fire Lookout Tower on stilts!
+    for lx, lz in [(397, -852), (411, -852), (397, -838), (411, -838)]:
+        lookout.add(make_part("LookoutLeg", (lx, 80.5, lz), (1.8, 17.0, 1.8), (116, 78, 46), material="Wood"))
+    lookout.add(make_part("LookoutDeck", (404, 89.2, -845), (20.0, 1.2, 20.0), (142, 98, 58), material="WoodPlanks"))
+    lookout.add(make_part("LookoutCabin", (404, 94.5, -845), (13.0, 9.5, 13.0), (236, 224, 198), material="WoodPlanks"))
+    lookout.add(make_part("LookoutGlassBand", (404, 95.5, -845), (13.4, 3.6, 13.4), (125, 205, 238), material="Glass", transparency=0.25, can_collide=False, cast_shadow=False))
+    lookout.add(make_part("LookoutRoof", (404, 100.6, -845), (17.5, 2.6, 17.5), (48, 108, 66), material="SmoothPlastic"))
+    # Classic Glendale Hillside Water Tank ("V.S.A. TANK #4")
+    lookout.add(make_part("WaterTankBody", (486, 81.0, -834), (18.0, 26.0, 26.0), (156, 172, 184), material="Metal", shape="Cylinder", rot=(0, 0, 90)))
+    lookout.add(make_part("WaterTankStripe", (486, 82.0, -834), (3.0, 26.6, 26.6), (36, 166, 162), material="SmoothPlastic", shape="Cylinder", rot=(0, 0, 90), can_collide=False))
+    lookout.add(make_part("WaterTankRoof", (486, 90.6, -834), (1.4, 27.4, 27.4), (132, 146, 158), material="Metal", shape="Cylinder", rot=(0, 0, 90)))
+    make_landmark_sign(
+        lookout,
+        "LookoutSign",
+        (435, 72.0, -808),
+        38,
+        9,
+        "TONGVA RADIO PEAK\nVERDUGO FIRE LOOKOUT & RELAY!",
+        bg_rgb=(118, 46, 26),
+        text_rgb=(255, 232, 110),
         rot_y=180,
     )
 
@@ -865,6 +1390,28 @@ def build_glendale_map(workspace_node):
     ]
     for bname, bx, bz, bsx, bsz, brot in boost_specs:
         bpad = make_part(bname, (bx, 0.28, bz), (bsx, 0.14, bsz), (45, 225, 255), material="Neon", rot=(0, brot, 0), can_collide=False)
+        add_surface_sign(bpad, ">> TURBO >>", bg_rgb=(12, 85, 135), text_rgb=(255, 245, 110), face="Top")
+        boost_pads.add(bpad)
+
+    # Uphill Verdugo Motorway & Summit Sky-Jump Turbo Boost Pads (flush on hill slopes!)
+    hill_boosts = [
+        # (name, x, z, dir_x, dir_z, width, length)
+        ("BoostPad_VerdugoLowerC",   0.0,   -350.0,   0.0,  -1.0, 14.0, 22.0),
+        ("BoostPad_VerdugoUpperC",   7.5,   -580.0, 155.0, -100.0, 14.0, 22.0),
+        ("BoostPad_VerdugoUpperW", -340.0,  -580.0, 170.0, -100.0, 14.0, 22.0),
+        ("BoostPad_VerdugoUpperE",  342.5,  -580.0, -165.0, -100.0, 14.0, 22.0),
+        ("BoostPad_SummitSkyJump",  115.0,  -764.0,   0.0,   1.0, 16.0, 22.0),
+    ]
+    for bname, bx, bz, dx, dz, bw, bl in hill_boosts:
+        m = verdugo_slope_m(bz)
+        right, up, fwd = hill_basis(m, dx, dz)
+        by = verdugo_ground_y(bz)
+        lift = 0.30
+        bpos = (bx + up[0] * lift, by + up[1] * lift, bz + up[2] * lift)
+        bpad = make_oriented_part(
+            bname, bpos, (bw, 0.14, bl), (45, 225, 255), right, up, fwd,
+            material="Neon", can_collide=False, cast_shadow=False,
+        )
         add_surface_sign(bpad, ">> TURBO >>", bg_rgb=(12, 85, 135), text_rgb=(255, 245, 110), face="Top")
         boost_pads.add(bpad)
 

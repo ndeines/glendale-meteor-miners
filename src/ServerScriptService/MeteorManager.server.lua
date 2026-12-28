@@ -44,13 +44,18 @@ local EXCLUSION_BOXES = {
 	{ MinX = 398, MaxX = 468, MinZ = 12, MaxZ = 72 },      -- Big Playground
 	{ MinX = 500, MaxX = 560, MinZ = 15, MaxZ = 70 },      -- Tot Playground
 	{ MinX = 380, MaxX = 402, MinZ = -62, MaxZ = -42 },    -- NibleySeismicStation + Gus
-	-- Verdugo Sign & Stunt Ramps
-	{ MinX = -32, MaxX = 32, MinZ = -445, MaxZ = -420 },
-	{ MinX = -258, MaxX = -222, MinZ = -366, MaxZ = -324 },
-	{ MinX = 222, MaxX = 258, MinZ = -366, MaxZ = -324 },
+	-- Verdugo Trailhead Arch, Stunt Ramps, Mid-Ridge Camp & Summit Landmarks
+	{ MinX = -24,  MaxX = 24,   MinZ = -444, MaxZ = -424 }, -- Trailhead Arch
+	{ MinX = -258, MaxX = -222, MinZ = -366, MaxZ = -324 }, -- Lower Stunt Ramp W
+	{ MinX = 222,  MaxX = 258,  MinZ = -366, MaxZ = -324 }, -- Lower Stunt Ramp E
+	{ MinX = 136,  MaxX = 194,  MinZ = -474, MaxZ = -432 }, -- Mid-Ridge Ranger Camp
+	{ MinX = 96,   MaxX = 134,  MinZ = -758, MaxZ = -720 }, -- Summit Sky-Jump Ramp
+	{ MinX = -46,  MaxX = 46,   MinZ = -888, MaxZ = -804 }, -- V.S.A. Observatory Peak
+	{ MinX = -486, MaxX = -394, MinZ = -892, MaxZ = -800 }, -- Starfall Crater Sanctuary
+	{ MinX = 382,  MaxX = 508,  MinZ = -888, MaxZ = -800 }, -- Tongva Radio Peak & Lookout
 }
 
--- All 26 Glendale Spanish-Revival Houses (28x22 footprint + generous 6-stud yard clearance!)
+-- All 26 Glendale Residential Lots (28x22 footprint + generous 6-stud yard clearance!)
 local HOUSE_CENTERS = {
 	{ -310, -210 }, { -250, -210 }, { -310, -135 }, { -250, -135 },
 	{ -115, -210 }, { -60, -210 },  { 60, -210 },   { 125, -210 },
@@ -79,7 +84,7 @@ local function isSpotClearOfBuildings(x, z, pad)
 	return true
 end
 
--- Curated open spawn spots across Glendale (plus a close starter lawn West of HQ for quick 60s onboarding!)
+-- Curated open spawn spots across Glendale & the expanded Verdugo Mountains!
 local SPAWN_RECTS = {
 	-- Tier 1: Mark Keppel Campus (field & blacktop) + open lawn just West of HQ!
 	{ Tier = 1, MinX = -560, MaxX = -415, MinZ = 28,   MaxZ = 132, Weight = 3 },
@@ -97,14 +102,17 @@ local SPAWN_RECTS = {
 	-- Tier 3: Nibley Park (open grass & courts clear of playgrounds!)
 	{ Tier = 3, MinX = 392,  MaxX = 562,  MinZ = -210, MaxZ = 10,  Weight = 4 },
 
-	-- Tier 4: Verdugo Foothills lower/mid slope
-	{ Tier = 4, MinX = -520, MaxX = 520,  MinZ = -362, MaxZ = -288, Weight = 3 },
+	-- Tier 4: Verdugo Foothills lower slope & Mid-Ridge Terrace
+	{ Tier = 4, MinX = -520, MaxX = 520,  MinZ = -422, MaxZ = -288, Weight = 3 },
+	{ Tier = 4, MinX = -520, MaxX = 520,  MinZ = -520, MaxZ = -442, Weight = 2 },
 
-	-- Tier 5: Verdugo Foothills upper ridge (Magma Monoliths!)
-	{ Tier = 5, MinX = -510, MaxX = 510,  MinZ = -416, MaxZ = -368, Weight = 3 },
+	-- Tier 5: Upper Verdugo Switchbacks & Tongva Radio Peak ridge (Magma Monoliths!)
+	{ Tier = 5, MinX = -510, MaxX = 510,  MinZ = -715, MaxZ = -545, Weight = 3 },
+	{ Tier = 5, MinX = 165,  MaxX = 540,  MinZ = -885, MaxZ = -745, Weight = 2 },
 
-	-- Tier 6: Verdugo Summit Plateau (safely south of BoundNorth Z=-449 & clear of VerdugoSign!)
-	{ Tier = 6, MinX = -460, MaxX = 460,  MinZ = -438, MaxZ = -426, Weight = 2 },
+	-- Tier 6: V.S.A. Observatory Peak & Starfall Crater Sanctuary (Verdugo Rift Cores!)
+	{ Tier = 6, MinX = -540, MaxX = -165, MinZ = -885, MaxZ = -745, Weight = 2 },
+	{ Tier = 6, MinX = -165, MaxX = 165,  MinZ = -885, MaxZ = -745, Weight = 2 },
 }
 
 local totalWeight = 0
@@ -228,7 +236,7 @@ local function spawnMeteor(instant)
 	crater.Material = Enum.Material.Slate
 	crater.Anchored = true
 	crater.CanCollide = false
-	local slopePitch = (z < -270 and z > -430) and math.atan2(34, 160) or 0
+	local slopePitch = GameConfig.GetGroundPitch(z)
 	crater.CFrame = CFrame.new(x, y + 0.15, z) * CFrame.Angles(slopePitch, 0, math.rad(90))
 	crater.Parent = model
 
