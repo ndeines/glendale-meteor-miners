@@ -1,0 +1,131 @@
+name: Publish to Roblox
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - GlendaleMeteorMiners.rbxl
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-roblox
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish GlendaleMeteorMiners.rbxl to Roblox
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Publish place via Roblox Open Cloud API
+        id: publish
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          ROBLOX_UNIVERSE_ID: ${{ secrets.ROBLOX_UNIVERSE_ID }}
+          ROBLOX_PLACE_ID: ${{ secrets.ROBLOX_PLACE_ID }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+
+          # Trim accidental mobile copy-paste spaces/newlines from numeric IDs
+          UNIVERSE_ID="$(printf '%s' "${ROBLOX_UNIVERSE_ID}" | tr -d '[:space:]')"
+          PLACE_ID="$(printf '%s' "${ROBLOX_PLACE_ID}" | tr -d '[:space:]')"
+          API_KEY="$(printf '%s' "${ROBLOX_API_KEY}" | tr -d '\r\n')"
+
+          MISSING=()
+          [ -z "${API_KEY}" ] && MISSING+=("ROBLOX_API_KEY")
+          [ -z "${UNIVERSE_ID}" ] && MISSING+=("ROBLOX_UNIVERSE_ID")
+          [ -z "${PLACE_ID}" ] && MISSING+=("ROBLOX_PLACE_ID")
+
+          if [ "${#MISSING[@]}" -gt 0 ]; then
+            MSG="Missing GitHub Actions secrets: ${MISSING[*]}. Add them under Settings -> Secrets and variables -> Actions."
+            if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
+              echo "::error::${MSG}"
+              exit 1
+            else
+              echo "::notice::${MSG} Skipping auto-publish until secrets are configured."
+              echo "### ⏸️ Roblox Auto-Publish Skipped (Setup Needed)" >> "${GITHUB_STEP_SUMMARY}"
+              echo "Add these 3 secrets under **Settings → Secrets and variables → Actions**, then click **Run workflow**:" >> "${GITHUB_STEP_SUMMARY}"
+              echo "- \`ROBLOX_API_KEY\`" >> "${GITHUB_STEP_SUMMARY}"
+              echo "- \`ROBLOX_UNIVERSE_ID\`" >> "${GITHUB_STEP_SUMMARY}"
+              echo "- \`ROBLOX_PLACE_ID\`" >> "${GITHUB_STEP_SUMMARY}"
+              echo "published=false" >> "${GITHUB_OUTPUT}"
+              exit 0
+            fi
+          fi
+
+          if [ ! -f "GlendaleMeteorMiners.rbxl" ]; then
+            echo "::error::GlendaleMeteorMiners.rbxl not found in repository root."
+            exit 1
+          fi
+
+          FILE_SIZE="$(stat -c%s GlendaleMeteorMiners.rbxl)"
+          echo "Uploading GlendaleMeteorMiners.rbxl (${FILE_SIZE} bytes) to Universe ${UNIVERSE_ID}, Place ${PLACE_ID}..."
+
+          HTTP_CODE="$(curl -sS -o response.json -w "%{http_code}" \
+            -X POST "https://apis.roblox.com/universes/v1/${UNIVERSE_ID}/places/${PLACE_ID}/versions?versionType=Published" \
+            -H "x-api-key: ${API_KEY}" \
+            -H "Content-Type: application/octet-stream" \
+            -H "Accept: application/json" \
+            --data-binary "@GlendaleMeteorMiners.rbxl")"
+
+          echo "Roblox API HTTP status: ${HTTP_CODE}"
+          cat response.json
+          echo ""
+
+          if [ "${HTTP_CODE}" -lt 200 ] || [ "${HTTP_CODE}" -ge 300 ]; then
+            case "${HTTP_CODE}" in
+              400)
+                echo "::error::HTTP 400 Bad Request — double-check that ROBLOX_UNIVERSE_ID and ROBLOX_PLACE_ID are not swapped and belong to the same Experience."
+                ;;
+              401|403)
+                echo "::error::HTTP ${HTTP_CODE} Unauthorized/Forbidden — check that your API key has 'universe-places:write' for this Experience and Accepted IP '0.0.0.0/0'."
+                ;;
+              409)
+                echo "::error::HTTP 409 Conflict — make sure Team Create is OFF on this place and it is not currently open in Roblox Studio."
+                ;;
+              *)
+                echo "::error::Publish failed with HTTP ${HTTP_CODE}."
+                ;;
+            esac
+            exit 1
+          fi
+
+          VERSION_NUM="$(jq -r '.versionNumber // "unknown"' response.json)"
+          echo "published=true" >> "${GITHUB_OUTPUT}"
+          echo "version=${VERSION_NUM}" >> "${GITHUB_OUTPUT}"
+
+          {
+            echo "### 🛰️ Published Glendale Meteor Miners to Roblox!"
+            echo "- **New Place Version:** \`#${VERSION_NUM}\`"
+            echo "- **File Size:** \`${FILE_SIZE} bytes\`"
+            echo "- **Playtest URL:** https://www.roblox.com/games/${PLACE_ID}"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Restart active Roblox servers (optional)
+        if: steps.publish.outputs.published == 'true'
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          ROBLOX_UNIVERSE_ID: ${{ secrets.ROBLOX_UNIVERSE_ID }}
+        run: |
+          UNIVERSE_ID="$(printf '%s' "${ROBLOX_UNIVERSE_ID}" | tr -d '[:space:]')"
+          API_KEY="$(printf '%s' "${ROBLOX_API_KEY}" | tr -d '\r\n')"
+
+          RESTART_CODE="$(curl -sS -o restart.json -w "%{http_code}" \
+            -X POST "https://apis.roblox.com/cloud/v2/universes/${UNIVERSE_ID}:restartServers" \
+            -H "x-api-key: ${API_KEY}" \
+            -H "Content-Type: application/json" \
+            -d '{}')" || true
+
+          if [ "${RESTART_CODE}" -ge 200 ] && [ "${RESTART_CODE}" -lt 300 ]; then
+            echo "Active servers restarted cleanly (HTTP ${RESTART_CODE})."
+            echo "- **Server Restart:** Active servers refreshed automatically" >> "${GITHUB_STEP_SUMMARY}"
+          else
+            echo "::notice::Skipped optional server restart (HTTP ${RESTART_CODE}). To enable auto-restart of live servers, add the 'universe:write' scope to your Open Cloud API key."
+          fi
