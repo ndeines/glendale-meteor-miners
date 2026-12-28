@@ -145,8 +145,10 @@ def make_part(
     can_collide=True,
     transparency=0.0,
     cls_name="Part",
+    cast_shadow=None,
 ):
-    cast_shadow = not (transparency > 0.5 or material == "Neon" or (size[1] <= 0.45 and shape == "Block"))
+    if cast_shadow is None:
+        cast_shadow = not (transparency > 0.5 or material == "Neon" or (size[1] <= 0.45 and shape == "Block"))
     props = [
         f'<bool name="Anchored">{"true" if anchored else "false"}</bool>',
         f'<bool name="CanCollide">{"true" if can_collide else "false"}</bool>',
@@ -449,6 +451,224 @@ def make_spanish_house(folder, name, x, z, rot_y=0.0, wall_rgb=(245, 232, 206), 
                 material="Glass",
                 rot=(0, rot_y, 0),
                 transparency=0.15,
+            )
+        )
+
+
+def make_glendale_apartment(
+    folder,
+    name,
+    x,
+    z,
+    rot_y=0.0,
+    stories=2,
+    wall_rgb=(242, 236, 222),
+    accent_rgb=(36, 152, 156),
+    has_pool=False,
+):
+    """Builds a lightweight 2- or 3-story mid-century Glendale stucco apartment building (28x22 footprint)."""
+    w, d = 28.0, 22.0
+    floor_h = 10.0
+    h = floor_h * stories
+    rad = math.radians(rot_y)
+    cos_r, sin_r = math.cos(rad), math.sin(rad)
+
+    def local_to_world(lx, ly, lz):
+        wx = x + lx * cos_r + lz * sin_r
+        wz = z - lx * sin_r + lz * cos_r
+        return (wx, ly, wz)
+
+    # Courtyard lawn pad (identical 38x34 footprint so roads & Astro-Pup front yards stay clear)
+    folder.add(
+        make_part(
+            f"{name}_Lawn",
+            local_to_world(0, 0.1, 0),
+            (38, 0.2, 34),
+            (92, 160, 72),
+            material="Grass",
+            rot=(0, rot_y, 0),
+            cast_shadow=False,
+        )
+    )
+    # Concrete entry walkway leading up to the lobby
+    folder.add(
+        make_part(
+            f"{name}_Walkway",
+            local_to_world(0.5, 0.14, d / 2 + 6.0),
+            (7.5, 0.2, 12.0),
+            (204, 200, 192),
+            material="Concrete",
+            rot=(0, rot_y, 0),
+            cast_shadow=False,
+        )
+    )
+    # Main 2- or 3-story stucco body
+    folder.add(
+        make_part(
+            f"{name}_Walls",
+            local_to_world(0, h / 2, 0),
+            (w, h, d),
+            wall_rgb,
+            material="Concrete",
+            rot=(0, rot_y, 0),
+        )
+    )
+    # Flat mid-century parapet roof trim + compact rooftop HVAC housing
+    folder.add(
+        make_part(
+            f"{name}_RoofParapet",
+            local_to_world(0, h + 0.9, 0),
+            (w + 1.2, 1.8, d + 1.2),
+            accent_rgb,
+            material="SmoothPlastic",
+            rot=(0, rot_y, 0),
+        )
+    )
+    folder.add(
+        make_part(
+            f"{name}_RoofHVAC",
+            local_to_world(6.0, h + 3.0, -3.5),
+            (6.5, 2.4, 5.5),
+            (172, 178, 184),
+            material="Metal",
+            rot=(0, rot_y, 0),
+        )
+    )
+    # Iconic 1960s SoCal vertical stairwell accent fin on front left corner
+    folder.add(
+        make_part(
+            f"{name}_AccentFin",
+            local_to_world(-11.4, (h + 2.0) / 2, d / 2 + 0.55),
+            (2.8, h + 2.0, 1.1),
+            accent_rgb,
+            material="SmoothPlastic",
+            rot=(0, rot_y, 0),
+            can_collide=False,
+        )
+    )
+    # Glass lobby doors + cantilevered Googie entrance canopy
+    folder.add(
+        make_part(
+            f"{name}_LobbyDoor",
+            local_to_world(0.5, 4.0, d / 2 + 0.18),
+            (6.8, 7.8, 0.4),
+            (110, 188, 224),
+            material="Glass",
+            rot=(0, rot_y, 0),
+            transparency=0.22,
+            can_collide=False,
+            cast_shadow=False,
+        )
+    )
+    folder.add(
+        make_part(
+            f"{name}_EntryCanopy",
+            local_to_world(0.5, 8.4, d / 2 + 2.1),
+            (10.5, 0.75, 4.2),
+            accent_rgb,
+            material="SmoothPlastic",
+            rot=(0, rot_y, 0),
+            can_collide=False,
+        )
+    )
+    # Ground-floor flanking windows
+    for wx in (-7.2, 8.8):
+        folder.add(
+            make_part(
+                f"{name}_WinG",
+                local_to_world(wx, 5.0, d / 2 + 0.18),
+                (4.6, 3.8, 0.35),
+                (142, 206, 238),
+                material="Glass",
+                rot=(0, rot_y, 0),
+                transparency=0.22,
+                can_collide=False,
+                cast_shadow=False,
+            )
+        )
+    # Story dividers (wrap-around balcony slabs) + upper-story ribbon windows
+    for floor_idx in range(1, stories):
+        ledge_y = floor_idx * floor_h
+        win_y = ledge_y + 5.2
+        folder.add(
+            make_part(
+                f"{name}_BalconyLedge_{floor_idx}",
+                local_to_world(0, ledge_y, 0),
+                (w + 1.4, 0.7, d + 1.4),
+                (224, 220, 210),
+                material="Concrete",
+                rot=(0, rot_y, 0),
+                can_collide=False,
+            )
+        )
+        # Front wide apartment windows
+        for wx in (-4.4, 6.8):
+            folder.add(
+                make_part(
+                    f"{name}_WinF_{floor_idx}",
+                    local_to_world(wx, win_y, d / 2 + 0.18),
+                    (7.4, 4.0, 0.35),
+                    (142, 206, 238),
+                    material="Glass",
+                    rot=(0, rot_y, 0),
+                    transparency=0.22,
+                    can_collide=False,
+                    cast_shadow=False,
+                )
+            )
+        # Back wide apartment windows
+        for wx in (-6.5, 6.5):
+            folder.add(
+                make_part(
+                    f"{name}_WinB_{floor_idx}",
+                    local_to_world(wx, win_y, -d / 2 - 0.18),
+                    (8.4, 4.0, 0.35),
+                    (142, 206, 238),
+                    material="Glass",
+                    rot=(0, rot_y, 0),
+                    transparency=0.22,
+                    can_collide=False,
+                    cast_shadow=False,
+                )
+            )
+        # Left & right side windows so every street perspective shows multi-story floors
+        for sx in (-w / 2 - 0.18, w / 2 + 0.18):
+            folder.add(
+                make_part(
+                    f"{name}_WinS_{floor_idx}",
+                    local_to_world(sx, win_y, 0),
+                    (0.35, 4.0, 11.5),
+                    (142, 206, 238),
+                    material="Glass",
+                    rot=(0, rot_y, 0),
+                    transparency=0.22,
+                    can_collide=False,
+                    cast_shadow=False,
+                )
+            )
+    if has_pool:
+        # Courtyard apartment pool (identical rear placement to residential pools)
+        folder.add(
+            make_part(
+                f"{name}_PoolDeck",
+                local_to_world(2, 0.16, -d / 2 - 6.5),
+                (18, 0.25, 11),
+                (218, 212, 198),
+                material="Pavement",
+                rot=(0, rot_y, 0),
+                cast_shadow=False,
+            )
+        )
+        folder.add(
+            make_part(
+                f"{name}_PoolWater",
+                local_to_world(2, 0.22, -d / 2 - 6.5),
+                (14.5, 0.2, 7.5),
+                (45, 195, 245),
+                material="Glass",
+                rot=(0, rot_y, 0),
+                transparency=0.15,
+                cast_shadow=False,
             )
         )
 
@@ -901,7 +1121,9 @@ def build_glendale_map(workspace_node):
         rot_y=90,
     )
 
-    # 7. GLENDALE SPANISH-REVIVAL NEIGHBORHOOD HOUSES (Rossmoyne, Mountain St & Glenoaks!)
+    # 7. GLENDALE NEIGHBORHOOD ARCHITECTURE
+    # - Between Mark Keppel (X=-380) and Brand Blvd HQ (X=-180): 2- & 3-story mid-century Glendale apartments!
+    # - Rossmoyne, Brand Blvd North/South & West of Keppel: classic California Spanish-Revival homes!
     houses = gmap.add(make_folder("NeighborhoodHouses"))
     palettes = [
         (246, 234, 208),  # Warm California cream
@@ -910,6 +1132,14 @@ def build_glendale_map(workspace_node):
         (238, 226, 214),  # Sand stucco
         (242, 206, 194),  # Dusty rose terracotta
     ]
+    apt_palettes = [
+        ((242, 236, 222), (36, 152, 156)),   # Alabaster stucco + Googie teal trim
+        ((235, 222, 198), (198, 96, 66)),    # Sunbaked sand + terracotta rust trim
+        ((218, 230, 218), (54, 66, 78)),     # Pale sage stucco + charcoal trim
+        ((242, 218, 192), (44, 72, 108)),    # Warm apricot + mid-century navy trim
+        ((245, 236, 196), (62, 134, 118)),   # Soft buttercream + olive-teal trim
+    ]
+    apt_story_pattern = [3, 2, 2, 3, 3, 2, 3, 2, 3]
     house_specs = [
         # Mountain St / Kenneth Rd corridor (North-West & North-Central blocks)
         (-310, -210, 0, True),  (-250, -210, 0, False),
@@ -920,7 +1150,7 @@ def build_glendale_map(workspace_node):
         # Rossmoyne Spanish Hills (East residential strip between Rossmoyne Rd & Don Jose Dr)
         (285, -210, -90, True), (285, -140, -90, False),
         (285, -15, -90, False), (285, 65, -90, True),
-        # Mid-West residential block (between Pacific/Glenwood & Central Ave)
+        # Mid-West apartment block (between Pacific/Glenwood & Central Ave)
         (-310, -15, 90, False), (-310, 65, 90, False),
         (-250, 65, -90, True),
         # South of Glenoaks Blvd (classic Glendale neighborhoods)
@@ -929,8 +1159,33 @@ def build_glendale_map(workspace_node):
         (295, 245, 0, True),    (465, 245, 0, False),
         (-260, 395, 180, False),(120, 395, 180, False), (430, 395, 180, False),
     ]
+    apt_idx = 0
     for i, (hx, hz, rot, pool) in enumerate(house_specs):
-        make_spanish_house(houses, f"GlendaleHome_{i+1}", hx, hz, rot_y=rot, wall_rgb=palettes[i % len(palettes)], has_pool=pool)
+        if -380 < hx < -180:
+            wall_rgb, accent_rgb = apt_palettes[apt_idx % len(apt_palettes)]
+            stories = apt_story_pattern[apt_idx % len(apt_story_pattern)]
+            apt_idx += 1
+            make_glendale_apartment(
+                houses,
+                f"GlendaleApt_{apt_idx}",
+                hx,
+                hz,
+                rot_y=rot,
+                stories=stories,
+                wall_rgb=wall_rgb,
+                accent_rgb=accent_rgb,
+                has_pool=pool,
+            )
+        else:
+            make_spanish_house(
+                houses,
+                f"GlendaleHome_{i+1}",
+                hx,
+                hz,
+                rot_y=rot,
+                wall_rgb=palettes[i % len(palettes)],
+                has_pool=pool,
+            )
 
     # 8. ICONIC GLENDALE PALM TREES & PARK SHADE TREES
     trees = gmap.add(make_folder("TreesAndPalms"))
