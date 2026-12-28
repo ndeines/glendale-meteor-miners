@@ -348,7 +348,8 @@ local function damageMeteor(meteorModel, player, damage, hitPos, yieldMult)
 
 	local tier = meteorModel:GetAttribute("Tier") or 1
 	local cfg = GameConfig.MeteorTiers[tier] or GameConfig.MeteorTiers[1]
-	local eventMult = CombatBridge.MeteorCreditMult or 1.0
+	local beaconMult = (os.clock() < (CombatBridge.OrbitalBeaconUntil or 0)) and 1.5 or 1.0
+	local eventMult = (CombatBridge.MeteorCreditMult or 1.0) * beaconMult
 	local pieceValue = math.floor((cfg.PieceValue or 5) * eventMult)
 
 	-- Tier Power Gate: prevents Starter Pickaxe from cheesing T3-T6 rocks!

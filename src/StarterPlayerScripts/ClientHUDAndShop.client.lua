@@ -20,6 +20,7 @@ local SpawnVehicle = Remotes:WaitForChild("SpawnVehicle")
 local BossAlert = Remotes:WaitForChild("BossAlert")
 local WorldEvent = Remotes:WaitForChild("WorldEvent")
 local VisualFX = Remotes:WaitForChild("VisualFX")
+local NPCDialogue = Remotes:WaitForChild("NPCDialogue")
 
 local function corner(parent, r)
 	local c = Instance.new("UICorner")
@@ -240,7 +241,7 @@ corner(eventBarFill, 6)
 local rightPanel = Instance.new("Frame")
 rightPanel.Name = "RightStatusPanel"
 rightPanel.AnchorPoint = Vector2.new(1, 0)
-rightPanel.Size = UDim2.new(0, 252, 0, 305)
+rightPanel.Size = UDim2.new(0, 256, 0, 355)
 rightPanel.Position = UDim2.new(1, -14, 0, 148)
 rightPanel.BackgroundTransparency = 1
 rightPanel.Parent = gui
@@ -263,10 +264,10 @@ rightLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
 rightLayout.Padding = UDim.new(0, 7)
 rightLayout.Parent = rightPanel
 
--- Right Card 1: US Cash ($) Counter with American Dollar Bill Icon + Rebirth Badge!
+-- Right Card 1: US Cash ($) Counter with American Dollar Bill Icon + Flight Rank Badge!
 local cashCard = Instance.new("Frame")
 cashCard.Size = UDim2.new(1, 0, 0, 48)
-cashCard.BackgroundColor3 = Color3.fromRGB(14, 22, 32)
+cashCard.BackgroundColor3 = Color3.fromRGB(16, 24, 38)
 cashCard.BackgroundTransparency = 0.04
 cashCard.Parent = rightPanel
 corner(cashCard, 12)
@@ -283,8 +284,8 @@ local rebirthPill = Instance.new("TextLabel")
 rebirthPill.Name = "RebirthPill"
 rebirthPill.Size = UDim2.new(0, 36, 0, 22)
 rebirthPill.Position = UDim2.new(0, 52, 0.5, -11)
-rebirthPill.BackgroundColor3 = Color3.fromRGB(255, 195, 45)
-rebirthPill.Text = "R1"
+rebirthPill.BackgroundColor3 = Color3.fromRGB(248, 195, 65)
+rebirthPill.Text = "F1"
 rebirthPill.TextColor3 = Color3.fromRGB(22, 18, 10)
 rebirthPill.Font = Enum.Font.GothamBlack
 rebirthPill.TextSize = 12
@@ -306,14 +307,14 @@ cashLabel.TextSize = 23
 cashLabel.TextXAlignment = Enum.TextXAlignment.Right
 cashLabel.Parent = cashCard
 
--- Right Card 2: Meteor Piece Storage / Cargo Bar!
+-- Right Card 2: Star-Ore Storage / Cargo Bar!
 local cargoCard = Instance.new("Frame")
 cargoCard.Size = UDim2.new(1, 0, 0, 58)
-cargoCard.BackgroundColor3 = Color3.fromRGB(14, 20, 34)
+cargoCard.BackgroundColor3 = Color3.fromRGB(16, 24, 38)
 cargoCard.BackgroundTransparency = 0.04
 cargoCard.Parent = rightPanel
 corner(cargoCard, 12)
-local cargoStroke = stroke(cargoCard, Color3.fromRGB(85, 205, 255), 2)
+local cargoStroke = stroke(cargoCard, Color3.fromRGB(36, 195, 188), 2)
 
 local cargoText = Instance.new("TextLabel")
 cargoText.Size = UDim2.new(1, -18, 0, 22)
@@ -340,20 +341,20 @@ cargoValText.Parent = cargoCard
 local cargoBarBg = Instance.new("Frame")
 cargoBarBg.Size = UDim2.new(1, -18, 0, 14)
 cargoBarBg.Position = UDim2.new(0, 9, 0, 31)
-cargoBarBg.BackgroundColor3 = Color3.fromRGB(24, 32, 50)
+cargoBarBg.BackgroundColor3 = Color3.fromRGB(24, 34, 52)
 cargoBarBg.Parent = cargoCard
 corner(cargoBarBg, 7)
 
 local cargoBarFill = Instance.new("Frame")
 cargoBarFill.Size = UDim2.new(0, 0, 1, 0)
-cargoBarFill.BackgroundColor3 = Color3.fromRGB(70, 210, 255)
+cargoBarFill.BackgroundColor3 = Color3.fromRGB(36, 195, 188)
 cargoBarFill.Parent = cargoBarBg
 corner(cargoBarFill, 7)
 
 local cargoHint = Instance.new("TextLabel")
 cargoHint.Size = UDim2.new(1, 0, 1, 0)
 cargoHint.BackgroundTransparency = 1
-cargoHint.Text = "Return to HQ Sell Pad"
+cargoHint.Text = "Return to V.S.A. Launch Bay"
 cargoHint.TextColor3 = Color3.fromRGB(235, 245, 255)
 cargoHint.TextStrokeTransparency = 0.35
 cargoHint.Font = Enum.Font.GothamBold
@@ -363,18 +364,18 @@ cargoHint.Parent = cargoBarBg
 -- Right Card 3: Glendale Zone + Compact Compass
 local zoneCard = Instance.new("Frame")
 zoneCard.Size = UDim2.new(1, 0, 0, 52)
-zoneCard.BackgroundColor3 = Color3.fromRGB(14, 20, 34)
+zoneCard.BackgroundColor3 = Color3.fromRGB(16, 24, 38)
 zoneCard.BackgroundTransparency = 0.04
 zoneCard.Parent = rightPanel
 corner(zoneCard, 12)
-stroke(zoneCard, Color3.fromRGB(80, 195, 255), 1.8)
+stroke(zoneCard, Color3.fromRGB(36, 195, 188), 1.8)
 
 local zoneLabel = Instance.new("TextLabel")
 zoneLabel.Name = "ZoneLabel"
 zoneLabel.Size = UDim2.new(1, -20, 0, 23)
 zoneLabel.Position = UDim2.new(0, 10, 0, 4)
 zoneLabel.BackgroundTransparency = 1
-zoneLabel.Text = "📍 Brand Blvd HQ Plaza"
+zoneLabel.Text = "📍 V.S.A. Brand Blvd HQ"
 zoneLabel.TextColor3 = Color3.fromRGB(185, 235, 255)
 zoneLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
 zoneLabel.TextStrokeTransparency = 0.2
@@ -394,31 +395,31 @@ compassLabel.TextSize = 11
 compassLabel.TextXAlignment = Enum.TextXAlignment.Right
 compassLabel.Parent = zoneCard
 
--- Right Card 4: Dog Walking Pack Counter (+ Happy Pup Buff badge!)
+-- Right Card 4: V.S.A. Astro-Pups Pack Counter (+20% Sponsorship Buff badge!)
 local dogCard = Instance.new("Frame")
 dogCard.Size = UDim2.new(1, 0, 0, 34)
-dogCard.BackgroundColor3 = Color3.fromRGB(14, 20, 34)
+dogCard.BackgroundColor3 = Color3.fromRGB(16, 24, 38)
 dogCard.BackgroundTransparency = 0.04
 dogCard.Parent = rightPanel
 corner(dogCard, 10)
-local dogStroke = stroke(dogCard, Color3.fromRGB(245, 190, 75), 1.8)
+local dogStroke = stroke(dogCard, Color3.fromRGB(248, 195, 65), 1.8)
 
 local dogBadge = Instance.new("TextLabel")
 dogBadge.Name = "DogBadge"
 dogBadge.Size = UDim2.new(1, -20, 1, 0)
 dogBadge.Position = UDim2.new(0, 10, 0, 0)
 dogBadge.BackgroundTransparency = 1
-dogBadge.Text = "🐕 0/1 Dogs Walking"
+dogBadge.Text = "🐕 0/1 Astro-Pups Walking"
 dogBadge.TextColor3 = Color3.fromRGB(255, 232, 145)
 dogBadge.Font = Enum.Font.GothamBold
 dogBadge.TextSize = 12
 dogBadge.TextXAlignment = Enum.TextXAlignment.Right
 dogBadge.Parent = dogCard
 
--- Right Card 5: HQ Refinery Vault Counter (visible once Plot Dropper is unlocked!)
+-- Right Card 5: V.S.A. Mission Control Vault Counter (visible once Plot Dropper is unlocked!)
 local vaultCard = Instance.new("Frame")
 vaultCard.Size = UDim2.new(1, 0, 0, 34)
-vaultCard.BackgroundColor3 = Color3.fromRGB(14, 24, 34)
+vaultCard.BackgroundColor3 = Color3.fromRGB(16, 26, 38)
 vaultCard.BackgroundTransparency = 0.04
 vaultCard.Visible = false
 vaultCard.Parent = rightPanel
@@ -430,12 +431,36 @@ vaultBadge.Name = "VaultBadge"
 vaultBadge.Size = UDim2.new(1, -20, 1, 0)
 vaultBadge.Position = UDim2.new(0, 10, 0, 0)
 vaultBadge.BackgroundTransparency = 1
-vaultBadge.Text = "🏭 HQ Vault: $0 ($0/s)"
+vaultBadge.Text = "🛰️ Bay Vault: $0 ($0/s)"
 vaultBadge.TextColor3 = Color3.fromRGB(125, 255, 165)
 vaultBadge.Font = Enum.Font.GothamBold
 vaultBadge.TextSize = 12
 vaultBadge.TextXAlignment = Enum.TextXAlignment.Right
 vaultBadge.Parent = vaultCard
+
+-- Right Card 6: V.S.A. Active Town-Wide Buff / Alert Pill (Jammer, Telemetry, Orbital Beacon, Zero-G!)
+local buffCard = Instance.new("Frame")
+buffCard.Name = "VSABuffCard"
+buffCard.Size = UDim2.new(1, 0, 0, 34)
+buffCard.BackgroundColor3 = Color3.fromRGB(22, 30, 48)
+buffCard.BackgroundTransparency = 0.04
+buffCard.Visible = false
+buffCard.Parent = rightPanel
+corner(buffCard, 10)
+local buffStroke = stroke(buffCard, Color3.fromRGB(248, 195, 65), 2)
+
+local buffBadge = Instance.new("TextLabel")
+buffBadge.Name = "BuffBadge"
+buffBadge.Size = UDim2.new(1, -16, 1, 0)
+buffBadge.Position = UDim2.new(0, 8, 0, 0)
+buffBadge.BackgroundTransparency = 1
+buffBadge.Text = "🛰️ ORBITAL BEACON ACTIVE"
+buffBadge.TextColor3 = Color3.fromRGB(255, 228, 110)
+buffBadge.Font = Enum.Font.GothamBlack
+buffBadge.TextSize = 11
+buffBadge.TextScaled = true
+buffBadge.TextXAlignment = Enum.TextXAlignment.Right
+buffBadge.Parent = buffCard
 
 -- =====================================================================
 -- LEFT-SIDE ACTION DOCK WITH CRISP VISUAL ICON BADGES!
@@ -454,7 +479,7 @@ dockLayout.Parent = actionDock
 local function makeVisualButton(iconKind, titleText, subText, accentColor, callback)
 	local btn = Instance.new("TextButton")
 	btn.Size = UDim2.new(1, 0, 0, 58)
-	btn.BackgroundColor3 = Color3.fromRGB(14, 20, 34)
+	btn.BackgroundColor3 = Color3.fromRGB(16, 24, 38)
 	btn.BackgroundTransparency = 0.04
 	btn.Text = ""
 	btn.AutoButtonColor = true
@@ -505,10 +530,10 @@ local toastLabel = Instance.new("TextLabel")
 toastLabel.AnchorPoint = Vector2.new(0.5, 1)
 toastLabel.Size = UDim2.new(0, 520, 0, 44)
 toastLabel.Position = UDim2.new(0.5, 0, 1, -154)
-toastLabel.BackgroundColor3 = Color3.fromRGB(14, 20, 34)
+toastLabel.BackgroundColor3 = Color3.fromRGB(16, 24, 38)
 toastLabel.BackgroundTransparency = 0.05
 toastLabel.Text = ""
-toastLabel.TextColor3 = Color3.fromRGB(145, 255, 165)
+toastLabel.TextColor3 = Color3.fromRGB(145, 255, 185)
 toastLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
 toastLabel.TextStrokeTransparency = 0.2
 toastLabel.Font = Enum.Font.GothamBold
@@ -517,7 +542,7 @@ toastLabel.TextWrapped = true
 toastLabel.Visible = false
 toastLabel.Parent = gui
 corner(toastLabel, 12)
-stroke(toastLabel, Color3.fromRGB(72, 220, 110), 2)
+stroke(toastLabel, Color3.fromRGB(36, 195, 188), 2)
 
 local toastToken = 0
 local function showToast(msg)
@@ -525,24 +550,115 @@ local function showToast(msg)
 	local myToken = toastToken
 	toastLabel.Text = msg
 	toastLabel.Visible = true
-	task.delay(3.4, function()
+	task.delay(3.8, function()
 		if toastToken == myToken then
 			toastLabel.Visible = false
 		end
 	end)
 end
 
--- 7-TAB SHOP, HQ PLOT & COSMIC REBIRTH MODAL (Responsive UIScale for Phones, Tablets & Desktops!)
+-- V.S.A. COMMS DIALOGUE CARD (triggered when talking to Director Vance, Dr. Maya, or Scoutmaster Gus!)
+local commsCard = Instance.new("Frame")
+commsCard.Name = "VSACommsCard"
+commsCard.AnchorPoint = Vector2.new(0.5, 1)
+commsCard.Size = UDim2.new(0, 550, 0, 108)
+commsCard.Position = UDim2.new(0.5, 0, 1, -158)
+commsCard.BackgroundColor3 = Color3.fromRGB(16, 25, 42)
+commsCard.BackgroundTransparency = 0.04
+commsCard.Visible = false
+commsCard.Parent = gui
+corner(commsCard, 16)
+local commsStroke = stroke(commsCard, Color3.fromRGB(36, 195, 188), 2.5)
+
+local commsScale = Instance.new("UIScale")
+commsScale.Parent = commsCard
+local function updateCommsScale()
+	local vp = camera and camera.ViewportSize or Vector2.new(1280, 720)
+	commsScale.Scale = math.min(1, (vp.X - 24) / 570)
+end
+updateCommsScale()
+if camera then
+	camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateCommsScale)
+end
+
+local commsBadge = Instance.new("TextLabel")
+commsBadge.Size = UDim2.new(0, 54, 0, 54)
+commsBadge.Position = UDim2.new(0, 14, 0.5, -27)
+commsBadge.BackgroundColor3 = Color3.fromRGB(26, 40, 64)
+commsBadge.Text = "🛰️"
+commsBadge.TextSize = 30
+commsBadge.Font = Enum.Font.FredokaOne
+commsBadge.TextColor3 = Color3.fromRGB(255, 255, 255)
+commsBadge.Parent = commsCard
+corner(commsBadge, 12)
+local commsBadgeStroke = stroke(commsBadge, Color3.fromRGB(36, 195, 188), 2)
+
+local commsName = Instance.new("TextLabel")
+commsName.Size = UDim2.new(1, -185, 0, 24)
+commsName.Position = UDim2.new(0, 80, 0, 10)
+commsName.BackgroundTransparency = 1
+commsName.Text = "Director Vance Sterling"
+commsName.TextColor3 = Color3.fromRGB(255, 242, 200)
+commsName.Font = Enum.Font.FredokaOne
+commsName.TextSize = 18
+commsName.TextXAlignment = Enum.TextXAlignment.Left
+commsName.Parent = commsCard
+
+local commsRole = Instance.new("TextLabel")
+commsRole.Size = UDim2.new(1, -185, 0, 16)
+commsRole.Position = UDim2.new(0, 80, 0, 32)
+commsRole.BackgroundTransparency = 1
+commsRole.Text = "V.S.A. Flight Director • COMMS CHANNEL 1962"
+commsRole.TextColor3 = Color3.fromRGB(36, 195, 188)
+commsRole.Font = Enum.Font.GothamBold
+commsRole.TextSize = 11
+commsRole.TextXAlignment = Enum.TextXAlignment.Left
+commsRole.Parent = commsCard
+
+local commsBody = Instance.new("TextLabel")
+commsBody.Size = UDim2.new(1, -96, 0, 48)
+commsBody.Position = UDim2.new(0, 80, 0, 50)
+commsBody.BackgroundTransparency = 1
+commsBody.Text = ""
+commsBody.TextColor3 = Color3.fromRGB(232, 244, 255)
+commsBody.Font = Enum.Font.GothamBold
+commsBody.TextSize = 13
+commsBody.TextWrapped = true
+commsBody.TextXAlignment = Enum.TextXAlignment.Left
+commsBody.TextYAlignment = Enum.TextYAlignment.Top
+commsBody.Parent = commsCard
+
+local commsCloseBtn = Instance.new("TextButton")
+commsCloseBtn.Size = UDim2.new(0, 88, 0, 28)
+commsCloseBtn.Position = UDim2.new(1, -100, 0, 10)
+commsCloseBtn.BackgroundColor3 = Color3.fromRGB(36, 195, 188)
+commsCloseBtn.Text = "ROGER ✓"
+commsCloseBtn.TextColor3 = Color3.fromRGB(14, 22, 34)
+commsCloseBtn.Font = Enum.Font.GothamBlack
+commsCloseBtn.TextSize = 12
+commsCloseBtn.Parent = commsCard
+corner(commsCloseBtn, 8)
+
+local commsToken = 0
+commsCard:GetPropertyChangedSignal("Visible"):Connect(function()
+	toastLabel.Position = commsCard.Visible and UDim2.new(0.5, 0, 1, -274) or UDim2.new(0.5, 0, 1, -154)
+end)
+commsCloseBtn.MouseButton1Click:Connect(function()
+	commsToken += 1
+	commsCard.Visible = false
+end)
+
+-- 7-TAB V.S.A. HANGAR, MISSION CONTROL BAY & APOLLO-GLENDALE FLIGHT DECK MODAL!
 local shopModal = Instance.new("Frame")
 shopModal.Name = "ShopModal"
 shopModal.AnchorPoint = Vector2.new(0.5, 0.5)
 shopModal.Size = UDim2.new(0, 740, 0, 480)
 shopModal.Position = UDim2.new(0.5, 0, 0.5, 0)
-shopModal.BackgroundColor3 = Color3.fromRGB(14, 19, 32)
+shopModal.BackgroundColor3 = Color3.fromRGB(16, 22, 36)
 shopModal.Visible = false
 shopModal.Parent = gui
 corner(shopModal, 18)
-stroke(shopModal, Color3.fromRGB(80, 195, 255), 2.5)
+stroke(shopModal, Color3.fromRGB(36, 195, 188), 2.5)
 
 local shopScale = Instance.new("UIScale")
 shopScale.Parent = shopModal
@@ -559,8 +675,8 @@ local shopHeader = Instance.new("TextLabel")
 shopHeader.Size = UDim2.new(0.58, 0, 0, 46)
 shopHeader.Position = UDim2.new(0, 18, 0, 6)
 shopHeader.BackgroundTransparency = 1
-shopHeader.Text = "GLENDALE HQ SHOP, PLOT & REBIRTH"
-shopHeader.TextColor3 = Color3.fromRGB(115, 250, 140)
+shopHeader.Text = "🛰️ V.S.A. HANGAR & FLIGHT DECK"
+shopHeader.TextColor3 = Color3.fromRGB(248, 212, 92)
 shopHeader.Font = Enum.Font.FredokaOne
 shopHeader.TextSize = 21
 shopHeader.TextXAlignment = Enum.TextXAlignment.Left
@@ -701,15 +817,15 @@ local function rebuildShopList()
 	if currentTab == "Plot" then
 		local sellMult = sellLv > 0 and GameConfig.PlotSellMults[sellLv] and GameConfig.PlotSellMults[sellLv].Mult or 1.0
 
-		local summaryCard = makeCustomCard(88, Color3.fromRGB(70, 235, 135))
+		local summaryCard = makeCustomCard(88, Color3.fromRGB(36, 195, 188))
 		local sTitle = Instance.new("TextLabel")
 		sTitle.Size = UDim2.new(0.68, 0, 0, 28)
 		sTitle.Position = UDim2.new(0, 14, 0, 10)
 		sTitle.BackgroundTransparency = 1
-		sTitle.Text = "🏭 YOUR HQ REFINERY PLOT"
-		sTitle.TextColor3 = Color3.fromRGB(125, 255, 165)
+		sTitle.Text = "🛰️ YOUR V.S.A. MISSION CONTROL BAY"
+		sTitle.TextColor3 = Color3.fromRGB(125, 255, 195)
 		sTitle.Font = Enum.Font.FredokaOne
-		sTitle.TextSize = 20
+		sTitle.TextSize = 19
 		sTitle.TextXAlignment = Enum.TextXAlignment.Left
 		sTitle.Parent = summaryCard
 
@@ -718,7 +834,7 @@ local function rebuildShopList()
 		sStats.Position = UDim2.new(0, 14, 0, 40)
 		sStats.BackgroundTransparency = 1
 		sStats.Text = string.format(
-			"Passive Rate: $%s/sec   •   HQ Sell Mult: %.2fx\nVault Ready: $%s  (Or step on your green HQ Vault Pad!)",
+			"Passive Rate: $%s/sec   •   Launch Bay Sell Mult: %.2fx\nVault Ready: $%s  (Or step on your HQ Vault Pad!)",
 			formatNum(plotRate), sellMult, formatNum(vaultCash)
 		)
 		sStats.TextColor3 = Color3.fromRGB(215, 235, 245)
@@ -775,7 +891,7 @@ local function rebuildShopList()
 			descLbl.Size = UDim2.new(1, -200, 0, 38)
 			descLbl.Position = UDim2.new(0, 12, 0, 42)
 			descLbl.BackgroundTransparency = 1
-			descLbl.Text = nextCfg and nextCfg.Desc or "Maximum level reached! Cosmic Rebirth multiplies this even further!"
+			descLbl.Text = nextCfg and nextCfg.Desc or "Maximum level reached! Apollo-Glendale Flight Launch multiplies this even further!"
 			descLbl.TextColor3 = Color3.fromRGB(195, 215, 238)
 			descLbl.Font = Enum.Font.Gotham
 			descLbl.TextSize = 12
@@ -809,17 +925,17 @@ local function rebuildShopList()
 			end
 		end
 
-		addPlotTrack("⚡", "Auto-Dropper", dropLv, #GameConfig.PlotDroppers, GameConfig.PlotDroppers, "BuyPlotDropper", Color3.fromRGB(75, 215, 255), nil)
-		addPlotTrack("💎", "Sell Multiplier", sellLv, #GameConfig.PlotSellMults, GameConfig.PlotSellMults, "BuyPlotSell", Color3.fromRGB(255, 210, 65), nil)
+		addPlotTrack("⚡", "Auto-Dropper", dropLv, #GameConfig.PlotDroppers, GameConfig.PlotDroppers, "BuyPlotDropper", Color3.fromRGB(36, 195, 188), nil)
+		addPlotTrack("💎", "Sell Multiplier", sellLv, #GameConfig.PlotSellMults, GameConfig.PlotSellMults, "BuyPlotSell", Color3.fromRGB(248, 195, 65), nil)
 		local droneLock = dropLv <= 0 and "NEED DROPPER\nLV 1 FIRST" or nil
-		addPlotTrack("🛸", "Orbiting Drones", droneLv, #GameConfig.PlotDrones, GameConfig.PlotDrones, "BuyPlotDrone", Color3.fromRGB(215, 110, 255), droneLock)
+		addPlotTrack("🛰️", "Sputnik Drones", droneLv, #GameConfig.PlotDrones, GameConfig.PlotDrones, "BuyPlotDrone", Color3.fromRGB(165, 215, 255), droneLock)
 
 		listScroll.CanvasSize = UDim2.new(0, 0, 0, 390)
 		return
 	end
 
 	-- =================================================================
-	-- SPECIAL TAB 7: COSMIC REBIRTH (SOFT RESET + PERMANENT PERKS!)
+	-- SPECIAL TAB 7: APOLLO-GLENDALE FLIGHT LAUNCH (SOFT RESET + PERMANENT PERKS!)
 	-- =================================================================
 	if currentTab == "Rebirth" then
 		local nextCost = GameConfig.GetRebirthCost(rebirths)
@@ -828,15 +944,15 @@ local function rebuildShopList()
 		local curPieceM = GameConfig.GetRebirthPieceMult(rebirths)
 		local nxtPieceM = GameConfig.GetRebirthPieceMult(rebirths + 1)
 
-		local rankCard = makeCustomCard(104, Color3.fromRGB(255, 205, 55))
+		local rankCard = makeCustomCard(104, Color3.fromRGB(248, 195, 65))
 		local rTitle = Instance.new("TextLabel")
 		rTitle.Size = UDim2.new(1, -24, 0, 30)
 		rTitle.Position = UDim2.new(0, 14, 0, 8)
 		rTitle.BackgroundTransparency = 1
-		rTitle.Text = "✨ COSMIC REBIRTH RANK: R" .. tostring(rebirths)
-		rTitle.TextColor3 = Color3.fromRGB(255, 225, 85)
+		rTitle.Text = "🚀 APOLLO-GLENDALE FLIGHT RANK: F" .. tostring(rebirths)
+		rTitle.TextColor3 = Color3.fromRGB(255, 225, 95)
 		rTitle.Font = Enum.Font.FredokaOne
-		rTitle.TextSize = 22
+		rTitle.TextSize = 21
 		rTitle.TextXAlignment = Enum.TextXAlignment.Left
 		rTitle.Parent = rankCard
 
@@ -845,7 +961,7 @@ local function rebuildShopList()
 		rStats.Position = UDim2.new(0, 14, 0, 40)
 		rStats.BackgroundTransparency = 1
 		rStats.Text = string.format(
-			"Permanent Cash Multiplier:  %.2fx  →  %.2fx  (+75%% every Rebirth!)\nPermanent Meteor Pieces:    %.2fx  →  %.2fx  (+35%% every Rebirth!)",
+			"Permanent Cash Multiplier:  %.2fx  →  %.2fx  (+75%% every Flight!)\nPermanent Star-Ore Pieces:  %.2fx  →  %.2fx  (+35%% every Flight!)",
 			curCashM, nxtCashM, curPieceM, nxtPieceM
 		)
 		rStats.TextColor3 = Color3.fromRGB(230, 242, 255)
@@ -855,13 +971,13 @@ local function rebuildShopList()
 		rStats.TextXAlignment = Enum.TextXAlignment.Left
 		rStats.Parent = rankCard
 
-		local perksCard = makeCustomCard(104, Color3.fromRGB(160, 120, 255))
+		local perksCard = makeCustomCard(104, Color3.fromRGB(36, 195, 188))
 		local pTitle = Instance.new("TextLabel")
 		pTitle.Size = UDim2.new(1, -24, 0, 24)
 		pTitle.Position = UDim2.new(0, 14, 0, 8)
 		pTitle.BackgroundTransparency = 1
-		pTitle.Text = "🏆 PERMANENT MILESTONE PERKS (NEVER RESET!)"
-		pTitle.TextColor3 = Color3.fromRGB(205, 175, 255)
+		pTitle.Text = "🏆 PERMANENT V.S.A. WING PERKS (NEVER RESET!)"
+		pTitle.TextColor3 = Color3.fromRGB(115, 240, 230)
 		pTitle.Font = Enum.Font.GothamBlack
 		pTitle.TextSize = 13
 		pTitle.TextXAlignment = Enum.TextXAlignment.Left
@@ -872,7 +988,7 @@ local function rebuildShopList()
 		pList.Position = UDim2.new(0, 14, 0, 32)
 		pList.BackgroundTransparency = 1
 		pList.Text = string.format(
-			"%s Rebirth 1:  +15%% Permanent Walk & Vehicle Speed!\n%s Rebirth 2:  Keep Upgraded Dog Leashes Forever!\n%s Rebirth 3:  +25%% Permanent HQ Sell Bonus on every load!",
+			"%s Flight F1:  +15%% Permanent Walk & Vehicle Speed!\n%s Flight F2:  Keep Upgraded Astro-Pup Leashes Forever!\n%s Flight F3:  +25%% Permanent Launch Bay Sell Bonus on every load!",
 			rebirths >= 1 and "✅" or "🔒",
 			rebirths >= 2 and "✅" or "🔒",
 			rebirths >= 3 and "✅" or "🔒"
@@ -888,8 +1004,8 @@ local function rebuildShopList()
 		aInfo.Size = UDim2.new(0.62, 0, 0, 92)
 		aInfo.Position = UDim2.new(0, 14, 0, 10)
 		aInfo.BackgroundTransparency = 1
-		aInfo.Text = "Resets Cash, Pieces, Drills, Packs, Blasters, Vehicles & HQ Plot — so you can climb back way faster with permanent multipliers & [R" .. tostring(rebirths + 1) .. "] badge!\n\nNext Rebirth Cost: $" .. formatNum(nextCost)
-		aInfo.TextColor3 = Color3.fromRGB(235, 220, 200)
+		aInfo.Text = "Launches Apollo-Glendale! Resets Cash, Pieces, Gear, Rides & Bay — so you blast back way faster with permanent multipliers, Boss Trophies & [F" .. tostring(rebirths + 1) .. "] wings!\n\nNext Launch Cost: $" .. formatNum(nextCost)
+		aInfo.TextColor3 = Color3.fromRGB(235, 224, 205)
 		aInfo.Font = Enum.Font.GothamBold
 		aInfo.TextSize = 12
 		aInfo.TextWrapped = true
@@ -912,16 +1028,16 @@ local function rebuildShopList()
 			rbBtn.Text = "NEED $" .. formatNum(nextCost - currentCash) .. " MORE"
 			rbBtn.BackgroundColor3 = Color3.fromRGB(68, 74, 92)
 		elseif confirming then
-			rbBtn.Text = "CLICK AGAIN TO\nCONFIRM REBIRTH!"
+			rbBtn.Text = "CLICK AGAIN TO\nLAUNCH APOLLO!"
 			rbBtn.BackgroundColor3 = Color3.fromRGB(235, 85, 45)
 		else
-			rbBtn.Text = "✨ REBIRTH\n($" .. formatNum(nextCost) .. ")"
+			rbBtn.Text = "🚀 LAUNCH F" .. tostring(rebirths + 1) .. "\n($" .. formatNum(nextCost) .. ")"
 			rbBtn.BackgroundColor3 = Color3.fromRGB(36, 180, 95)
 		end
 
 		rbBtn.MouseButton1Click:Connect(function()
 			if currentCash < nextCost then
-				showToast("Need $" .. formatNum(nextCost - currentCash) .. " more Cash to Rebirth!")
+				showToast("Need $" .. formatNum(nextCost - currentCash) .. " more Cash to launch Apollo-Glendale!")
 				return
 			end
 			if os.clock() < rebirthConfirmUntil then
@@ -1090,13 +1206,13 @@ local function rebuildShopList()
 end
 
 for _, tabInfo in ipairs({
-	{ Key = "Vehicles",  Label = "🚗 Rides" },
+	{ Key = "Vehicles",  Label = "🚗 Rovers" },
 	{ Key = "Backpacks", Label = "🎒 Packs" },
 	{ Key = "Drills",    Label = "⛏ Drills" },
 	{ Key = "Blasters",  Label = "🫧 Blasters" },
 	{ Key = "Leashes",   Label = "🐕 Leashes" },
-	{ Key = "Plot",      Label = "🏭 Plot" },
-	{ Key = "Rebirth",   Label = "✨ Rebirth" },
+	{ Key = "Plot",      Label = "🛰️ Bay" },
+	{ Key = "Rebirth",   Label = "🚀 Flight" },
 }) do
 	local tb = Instance.new("TextButton")
 	tb.Size = UDim2.new(0.136, 0, 1, 0)
@@ -1117,7 +1233,7 @@ for _, tabInfo in ipairs({
 end
 
 -- Left Dock Visual Icon Buttons!
-makeVisualButton("shop", "SHOP & GARAGE", "Rides • Plot • Rebirth", Color3.fromRGB(65, 185, 255), function()
+makeVisualButton("shop", "V.S.A. HANGAR", "Rovers • Bay • Flight", Color3.fromRGB(36, 195, 188), function()
 	shopModal.Visible = not shopModal.Visible
 	rebirthConfirmUntil = 0
 	if shopModal.Visible then
@@ -1125,15 +1241,15 @@ makeVisualButton("shop", "SHOP & GARAGE", "Rides • Plot • Rebirth", Color3.f
 	end
 end)
 
-makeVisualButton("vehicle", "SPAWN VEHICLE", "+25% Drive-In Sell!", Color3.fromRGB(70, 235, 145), function()
+makeVisualButton("vehicle", "SPAWN ROVER", "+25% Launch Bay Sell!", Color3.fromRGB(70, 235, 145), function()
 	SpawnVehicle:FireServer()
 end)
 
-makeVisualButton("hq", "GO TO HQ", "Sell & Refinery Plot", Color3.fromRGB(185, 125, 255), function()
+makeVisualButton("hq", "GO TO V.S.A. HQ", "Launch Bay & Spire", Color3.fromRGB(248, 195, 65), function()
 	ShopAction:FireServer("TeleportHQ")
 end)
 
-local returnDogsBtn = makeVisualButton("dogs", "RETURN DOGS", "Send Pack Back Home", Color3.fromRGB(255, 195, 65), function()
+local returnDogsBtn = makeVisualButton("dogs", "RETURN PUPS", "Send Pack Back Home", Color3.fromRGB(255, 165, 75), function()
 	ShopAction:FireServer("ReturnDogs")
 end)
 returnDogsBtn.Visible = false
@@ -1148,8 +1264,7 @@ local function updateCargoHUD()
 	local ratio = math.clamp(pieces / math.max(1, maxCap), 0, 1)
 	cargoBarFill.Size = UDim2.new(ratio, 0, 1, 0)
 	if pieces > maxCap and not inVeh then
-		-- Clean display when player stepped out of a loaded vehicle!
-		cargoText.Text = "🚚 " .. formatNum(pieces) .. " Pieces (In Ride!)"
+		cargoText.Text = "🚚 " .. formatNum(pieces) .. " Pieces (In Rover!)"
 	else
 		cargoText.Text = (inVeh and "🚚 " or "🎒 ") .. formatNum(pieces) .. " / " .. formatNum(maxCap) .. " Pieces"
 	end
@@ -1159,18 +1274,18 @@ local function updateCargoHUD()
 		cargoBarFill.BackgroundColor3 = Color3.fromRGB(255, 85, 65)
 		cargoStroke.Color = Color3.fromRGB(255, 95, 65)
 		if pieces > maxCap and not inVeh then
-			cargoHint.Text = "Drive ride onto HQ pad (+25% bonus!)"
+			cargoHint.Text = "Drive rover onto Launch Bay (+25%!)"
 		else
-			cargoHint.Text = inVeh and "FULL! DRIVE TO HQ (+25% BONUS!)" or "FULL! GO TO HQ SELL PAD!"
+			cargoHint.Text = inVeh and "FULL! DRIVE TO LAUNCH BAY (+25%!)" or "FULL! RETURN TO LAUNCH BAY!"
 		end
 	elseif pieces > 0 then
-		cargoBarFill.BackgroundColor3 = Color3.fromRGB(70, 215, 255)
-		cargoStroke.Color = Color3.fromRGB(85, 205, 255)
-		cargoHint.Text = inVeh and "Drive onto HQ pad (+25% bonus!)" or "Return to HQ green pad to sell!"
+		cargoBarFill.BackgroundColor3 = Color3.fromRGB(36, 195, 188)
+		cargoStroke.Color = Color3.fromRGB(36, 195, 188)
+		cargoHint.Text = inVeh and "Drive onto Launch Bay (+25% bonus!)" or "Return to V.S.A. Launch Bay to sell!"
 	else
-		cargoBarFill.BackgroundColor3 = Color3.fromRGB(70, 215, 255)
-		cargoStroke.Color = Color3.fromRGB(85, 205, 255)
-		cargoHint.Text = "Drill or plow meteors to fill!"
+		cargoBarFill.BackgroundColor3 = Color3.fromRGB(36, 195, 188)
+		cargoStroke.Color = Color3.fromRGB(36, 195, 188)
+		cargoHint.Text = "Drill or plow Star-Ore to fill!"
 	end
 end
 
@@ -1179,20 +1294,20 @@ for _, attr in ipairs({ "MeteorPieces", "MaxStorage", "CargoValue", "InVehicleId
 end
 updateCargoHUD()
 
--- Sync Dog Badge, Happy Pup Buff & Return Dogs Button
+-- Sync V.S.A. Astro-Pups Badge, Sponsorship Buff & Return Button
 local function updateDogHUD()
 	local walking = player:GetAttribute("WalkingDogs") or 0
 	local leashLv = player:GetAttribute("LeashLevel") or 1
 	local pupBuff = player:GetAttribute("HappyPupActive") == true
 	local lCfg = GameConfig.Leashes[leashLv] or GameConfig.Leashes[1]
 	if pupBuff then
-		dogBadge.Text = "🐕 " .. tostring(walking) .. "/" .. tostring(lCfg.MaxDogs) .. "  •  +20% HQ SELL!"
+		dogBadge.Text = "🐕 " .. tostring(walking) .. "/" .. tostring(lCfg.MaxDogs) .. "  •  +20% V.S.A. SELL!"
 		dogBadge.TextColor3 = Color3.fromRGB(130, 255, 165)
 		dogStroke.Color = Color3.fromRGB(85, 240, 130)
 	else
-		dogBadge.Text = "🐕 " .. tostring(walking) .. "/" .. tostring(lCfg.MaxDogs) .. " Dogs Walking"
+		dogBadge.Text = "🐕 " .. tostring(walking) .. "/" .. tostring(lCfg.MaxDogs) .. " Astro-Pups"
 		dogBadge.TextColor3 = Color3.fromRGB(255, 232, 145)
-		dogStroke.Color = Color3.fromRGB(245, 190, 75)
+		dogStroke.Color = Color3.fromRGB(248, 195, 65)
 	end
 	returnDogsBtn.Visible = walking > 0
 end
@@ -1202,12 +1317,12 @@ player:GetAttributeChangedSignal("LeashLevel"):Connect(updateDogHUD)
 player:GetAttributeChangedSignal("HappyPupActive"):Connect(updateDogHUD)
 updateDogHUD()
 
--- Sync HQ Refinery Vault & Rebirth Rank Pill!
+-- Sync V.S.A. Mission Control Vault & Apollo-Glendale Flight Rank Pill!
 local function updateVaultAndRebirthHUD()
 	local rebirths = player:GetAttribute("Rebirths") or 0
 	if rebirths > 0 then
 		rebirthPill.Visible = true
-		rebirthPill.Text = "R" .. tostring(rebirths)
+		rebirthPill.Text = "F" .. tostring(rebirths)
 		cashLabel.Position = UDim2.new(0, 92, 0, 0)
 		cashLabel.Size = UDim2.new(1, -100, 1, 0)
 	else
@@ -1221,7 +1336,7 @@ local function updateVaultAndRebirthHUD()
 	local rate = player:GetAttribute("PlotCashPerSec") or 0
 	if dropLv > 0 or vaultCash > 0 then
 		vaultCard.Visible = true
-		vaultBadge.Text = "🏭 Vault: $" .. formatNum(vaultCash) .. " ($" .. formatNum(rate) .. "/s)"
+		vaultBadge.Text = "🛰️ Bay: $" .. formatNum(vaultCash) .. " ($" .. formatNum(rate) .. "/s)"
 	else
 		vaultCard.Visible = false
 	end
@@ -1232,7 +1347,68 @@ for _, attr in ipairs({ "Rebirths", "PlotDropperLevel", "PlotVaultCash", "PlotCa
 end
 updateVaultAndRebirthHUD()
 
--- Live Cash ($) & Shop Sync (never destroys buttons mid-Rebirth confirmation!)
+-- Sync V.S.A. Live Town-Wide Buff / Alert Pill (Jammer, Telemetry Surge, Orbital Beacon, Zero-G!)
+local function updateVSABuffsHUD()
+	local zeroG = workspace:GetAttribute("ZeroGQuakeActive") == true
+	local jammed = workspace:GetAttribute("AlienJammerActive") == true
+	local orbital = workspace:GetAttribute("OrbitalBeaconActive") == true
+	local telemetry = workspace:GetAttribute("ClearSkyTelemetryActive") == true
+
+	if zeroG then
+		buffCard.Visible = true
+		buffBadge.Text = "🌍 ZERO-G MOON-JUMPS ACTIVE!"
+		buffBadge.TextColor3 = Color3.fromRGB(130, 245, 255)
+		buffStroke.Color = Color3.fromRGB(90, 230, 255)
+	elseif jammed then
+		buffCard.Visible = true
+		buffBadge.Text = "🛸 DRONES JAMMED — POP PROBES!"
+		buffBadge.TextColor3 = Color3.fromRGB(255, 190, 85)
+		buffStroke.Color = Color3.fromRGB(255, 145, 55)
+	elseif orbital then
+		buffCard.Visible = true
+		buffBadge.Text = "🛰️ ORBITAL BEACON (+30% SPD • 1.5x)"
+		buffBadge.TextColor3 = Color3.fromRGB(255, 228, 105)
+		buffStroke.Color = Color3.fromRGB(248, 195, 65)
+	elseif telemetry then
+		buffCard.Visible = true
+		buffBadge.Text = "📡 2x CLEAR-SKY TELEMETRY!"
+		buffBadge.TextColor3 = Color3.fromRGB(125, 255, 175)
+		buffStroke.Color = Color3.fromRGB(65, 235, 145)
+	else
+		buffCard.Visible = false
+	end
+end
+
+for _, wAttr in ipairs({ "ZeroGQuakeActive", "AlienJammerActive", "OrbitalBeaconActive", "ClearSkyTelemetryActive" }) do
+	workspace:GetAttributeChangedSignal(wAttr):Connect(updateVSABuffsHUD)
+end
+updateVSABuffsHUD()
+
+-- V.S.A. NPC Comms Dialogue Handler!
+NPCDialogue.OnClientEvent:Connect(function(data)
+	if type(data) ~= "table" then return end
+	commsToken += 1
+	local myToken = commsToken
+	local accent = data.Accent or Color3.fromRGB(36, 195, 188)
+
+	commsBadge.Text = data.Badge or "🛰️"
+	commsName.Text = data.Name or "V.S.A. Crew"
+	commsRole.Text = (data.Role or "Verdugo Space Agency") .. "  •  V.S.A. COMMS"
+	commsRole.TextColor3 = accent
+	commsBody.Text = data.Message or ""
+	commsStroke.Color = accent
+	commsBadgeStroke.Color = accent
+	commsCloseBtn.BackgroundColor3 = accent
+	commsCard.Visible = true
+
+	task.delay(7.5, function()
+		if commsToken == myToken then
+			commsCard.Visible = false
+		end
+	end)
+end)
+
+-- Live Cash ($) & Shop Sync (never destroys buttons mid-Flight confirmation!)
 local function watchCash()
 	local ls = player:WaitForChild("leaderstats", 15)
 	if not ls then return end
@@ -1279,49 +1455,62 @@ ShopAction.OnClientEvent:Connect(function(kind, msg)
 	end
 end)
 
--- BOSS ALERT HANDLER (Top-Center!)
+-- BOSS ALERT HANDLER (Top-Center with Zero-G Quake Countdown!)
+local activeBossName = "SEISMIC CORE-GOLEM"
+local function formatTimer(sec)
+	sec = math.max(0, math.floor(sec or 0))
+	local m = math.floor(sec / 60)
+	local s = sec % 60
+	return string.format("%d:%02d", m, s)
+end
+
 BossAlert.OnClientEvent:Connect(function(kind, data)
 	if kind == "Spawned" then
+		activeBossName = (data and data.Name) or "SEISMIC CORE-GOLEM"
 		bossFrame.Visible = true
-		bossTitle.Text = "💀 " .. (data.Name or "OBSIDIAN DREAD TITAN") .. " AT NIBLEY PARK!"
+		bossTitle.Text = "💀 " .. activeBossName .. " AT NIBLEY PARK! (3:00)"
 		bossBarFill.Size = UDim2.new(1, 0, 1, 0)
 		bossHpText.Text = formatNum(data.HP) .. " / " .. formatNum(data.MaxHP) .. " HP"
-		showToast("💀 BOSS ALERT! The Obsidian Dread Titan invaded Nibley Park!")
+		showToast("💀 SEISMIC ALERT! Cool the Core-Golem at Nibley Park for the Orbital Beacon & Trophy!")
 	elseif kind == "Update" then
 		bossFrame.Visible = true
 		local ratio = math.clamp((data.HP or 0) / math.max(1, data.MaxHP or 1), 0, 1)
 		bossBarFill.Size = UDim2.new(ratio, 0, 1, 0)
 		bossHpText.Text = formatNum(data.HP) .. " / " .. formatNum(data.MaxHP) .. " HP"
+	elseif kind == "Timer" and type(data) == "table" then
+		if bossFrame.Visible then
+			bossTitle.Text = "💀 " .. activeBossName .. " AT NIBLEY PARK! (" .. formatTimer(data.Remaining) .. ")"
+		end
 	elseif kind == "Defeated" then
 		bossFrame.Visible = false
-		showToast("🏆 Dread Titan Banished! Huge Cash ($) awarded to the team!")
+		showToast("🏆 Core-Golem Stabilized! Huge Cash ($), Nibley Trophy & 3-min Orbital Beacon unlocked!")
 	elseif kind == "Retreated" then
 		bossFrame.Visible = false
-		showToast("💀 The Obsidian Dread Titan retreated into the Verdugo shadows!")
+		showToast("🌍 The Core-Golem released a playful Zero-G Gravity Pulse before retreating!")
 	end
 end)
 
--- WORLD EVENT HANDLER: Meteor Shower & Alien UFO Invasion
-local SUNNY_AMBIENT = Color3.fromRGB(138, 143, 158)
+-- WORLD EVENT HANDLER: Verdugo Star-Ore Shower & Alien Signal Jammer Intercept (JPL Golden-Hour Base!)
+local GOLDEN_HOUR_AMBIENT = Color3.fromRGB(158, 143, 138)
 local function setEventSky(eventType)
 	local ti = TweenInfo.new(2.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	if eventType == "MeteorShower" then
 		TweenService:Create(Lighting, ti, {
-			ClockTime = 19.3,
-			OutdoorAmbient = Color3.fromRGB(78, 86, 138),
-			Brightness = 1.9,
+			ClockTime = 19.2,
+			OutdoorAmbient = Color3.fromRGB(92, 92, 148),
+			Brightness = 2.0,
 		}):Play()
 	elseif eventType == "AlienInvasion" then
 		TweenService:Create(Lighting, ti, {
-			ClockTime = 18.6,
-			OutdoorAmbient = Color3.fromRGB(74, 138, 84),
-			Brightness = 2.0,
+			ClockTime = 18.4,
+			OutdoorAmbient = Color3.fromRGB(80, 148, 128),
+			Brightness = 2.1,
 		}):Play()
 	else
 		TweenService:Create(Lighting, ti, {
-			ClockTime = 14.5,
-			OutdoorAmbient = SUNNY_AMBIENT,
-			Brightness = 2.4,
+			ClockTime = 16.75,
+			OutdoorAmbient = GOLDEN_HOUR_AMBIENT,
+			Brightness = 2.6,
 		}):Play()
 	end
 end
@@ -1329,37 +1518,49 @@ end
 WorldEvent.OnClientEvent:Connect(function(kind, data)
 	if kind == "Start" and type(data) == "table" then
 		eventFrame.Visible = true
-		eventTitle.Text = data.Title or "WORLD EVENT!"
+		eventTitle.Text = data.Title or "V.S.A. WORLD EVENT!"
 		eventSub.Text = data.Subtitle or ""
 		local ratio = math.clamp((data.Remaining or 1) / math.max(1, data.Duration or 1), 0, 1)
 		eventBarFill.Size = UDim2.new(ratio, 0, 1, 0)
 
 		if data.Type == "AlienInvasion" then
-			eventFrame.BackgroundColor3 = Color3.fromRGB(14, 34, 22)
-			eventStroke.Color = Color3.fromRGB(85, 255, 95)
-			eventTitle.TextColor3 = Color3.fromRGB(120, 255, 115)
-			eventBarFill.BackgroundColor3 = Color3.fromRGB(85, 255, 95)
-			showToast("🛸 Look up! An Alien Mothership is deploying monsters (2x Cash $)!")
+			eventFrame.BackgroundColor3 = Color3.fromRGB(14, 34, 32)
+			eventStroke.Color = Color3.fromRGB(65, 235, 215)
+			eventTitle.TextColor3 = Color3.fromRGB(115, 255, 230)
+			eventBarFill.BackgroundColor3 = Color3.fromRGB(65, 235, 215)
+			showToast("🛸 SIGNAL JAMMER! Pop 6 Alien Probe-Bots to shatter the jammer & trigger 2x Telemetry!")
 		else
-			eventFrame.BackgroundColor3 = Color3.fromRGB(20, 22, 50)
-			eventStroke.Color = Color3.fromRGB(125, 185, 255)
-			eventTitle.TextColor3 = Color3.fromRGB(255, 228, 90)
-			eventBarFill.BackgroundColor3 = Color3.fromRGB(95, 205, 255)
-			showToast("☄ Meteor Shower over Glendale! Fresh meteors + 2x Piece Value!")
+			eventFrame.BackgroundColor3 = Color3.fromRGB(22, 24, 52)
+			eventStroke.Color = Color3.fromRGB(248, 195, 65)
+			eventTitle.TextColor3 = Color3.fromRGB(255, 228, 95)
+			eventBarFill.BackgroundColor3 = Color3.fromRGB(36, 195, 188)
+			showToast("☄ Verdugo Star-Ore Shower! Fresh meteors + 2x Star-Ore Value ($)")
 		end
 		setEventSky(data.Type)
 
 	elseif kind == "Tick" and type(data) == "table" then
 		local ratio = math.clamp((data.Remaining or 0) / math.max(1, data.Duration or 1), 0, 1)
 		eventBarFill.Size = UDim2.new(ratio, 0, 1, 0)
+		if data.Subtitle then
+			eventSub.Text = data.Subtitle
+		end
+
+	elseif kind == "BuffAlert" and type(data) == "table" then
+		if data.Message then
+			showToast(data.Message)
+		end
 
 	elseif kind == "End" then
 		eventFrame.Visible = false
 		setEventSky(nil)
 		if data and data.Type == "AlienInvasion" then
-			showToast("🛸 The Alien Mothership warped away! Sunny skies return to Glendale.")
+			if data.Cleared then
+				showToast("📡 Signal Jammer shattered! Sputnik Drones boosted to 2x Clear-Sky Telemetry!")
+			else
+				showToast("🛸 The Survey Saucer warped away — Sputnik Drones are back online!")
+			end
 		else
-			showToast("☄ The Meteor Shower ended — bring your pieces back to HQ to sell!")
+			showToast("☄ The Star-Ore Shower ended — haul your pieces to the V.S.A. Launch Bay!")
 		end
 	end
 end)
@@ -1570,5 +1771,5 @@ VisualFX.OnClientEvent:Connect(function(kind, data)
 end)
 
 task.delay(1.5, function()
-	showToast("☄ Mine meteor pieces & bring them to the green HQ Sell Pad for $!")
+	showToast("🛰️ Welcome to Verdugo Space Agency! Talk to Director Vance or drill Star-Ore for the Launch Bay!")
 end)

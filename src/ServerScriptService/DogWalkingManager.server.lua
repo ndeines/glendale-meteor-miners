@@ -217,11 +217,11 @@ local function attachDog(dogState, player)
 	ShopAction:FireClient(
 		player,
 		"Toast",
-		"🐕 Walking " .. dogState.Name .. "! (" .. tostring(#wd.Dogs) .. "/" .. tostring(maxDogs) .. ") Stroll around town or Nibley Park (1.5x + 20% HQ Sell Buff)!"
+		"🚀 Walking Astro-Pup " .. dogState.Name .. "! (" .. tostring(#wd.Dogs) .. "/" .. tostring(maxDogs) .. ") Stroll town or Nibley Park (1.5x + 20% V.S.A. Sponsorship)!"
 	)
 end
 
--- Build all 22 lightweight cute neighborhood dogs & pose them once!
+-- Build all 22 lightweight cute V.S.A. Astro-Pups & pose them once!
 local initParts, initCFrames = {}, {}
 for _, spec in ipairs(DOG_SPECS) do
 	local gy = GameConfig.GetGroundY(spec.X, spec.Z)
@@ -251,7 +251,7 @@ for _, spec in ipairs(DOG_SPECS) do
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Walk " .. spec.Name
-	prompt.ObjectText = spec.Breed .. " Pup"
+	prompt.ObjectText = "V.S.A. Astro-Pup (" .. spec.Breed .. ")"
 	prompt.HoldDuration = 0
 	prompt.MaxActivationDistance = 12
 	prompt.RequiresLineOfSight = false

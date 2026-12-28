@@ -5,7 +5,9 @@
 -- auto-expiring Happy Pup badge, and clearer foot vs vehicle full-storage guidance.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
 local GameConfig = require(ReplicatedStorage:WaitForChild("GameConfig"))
+local CombatBridge = require(ServerScriptService:WaitForChild("CombatBridge"))
 
 local PlayerState = {}
 local profiles = {}
@@ -34,6 +36,7 @@ function PlayerState.InitProfile(player, saved, saveBlocked)
 		Cash = GameConfig.StartingCash,
 		MeteorsMined = 0,
 		MonstersDefeated = 0,
+		BossTrophies = 0,
 		Rebirths = 0,
 		MeteorPieces = 0,
 		CargoValue = 0,
@@ -58,6 +61,7 @@ function PlayerState.InitProfile(player, saved, saveBlocked)
 		if type(savedCash) == "number" then profile.Cash = math.max(0, math.floor(savedCash)) end
 		if type(saved.MeteorsMined) == "number" then profile.MeteorsMined = math.max(0, math.floor(saved.MeteorsMined)) end
 		if type(saved.MonstersDefeated) == "number" then profile.MonstersDefeated = math.max(0, math.floor(saved.MonstersDefeated)) end
+		if type(saved.BossTrophies) == "number" then profile.BossTrophies = math.max(0, math.floor(saved.BossTrophies)) end
 		if type(saved.Rebirths) == "number" then profile.Rebirths = math.max(0, math.floor(saved.Rebirths)) end
 		if type(saved.MeteorPieces) == "number" then profile.MeteorPieces = math.max(0, math.floor(saved.MeteorPieces)) end
 		if type(saved.CargoValue) == "number" then profile.CargoValue = math.max(0, math.floor(saved.CargoValue)) end
@@ -131,13 +135,16 @@ function PlayerState.GetPlotCashPerSec(player)
 	if not p or p.PlotDropperLevel <= 0 then return 0 end
 	local dropCfg = GameConfig.PlotDroppers[p.PlotDropperLevel]
 	if not dropCfg then return 0 end
+	-- During Alien Signal Jammer, Orbiting Drones enter Sleep Mode (1.0x boost) until players pop the Probe-Bots!
 	local droneMult = 1.0
-	if p.PlotDroneLevel > 0 then
+	if p.PlotDroneLevel > 0 and not CombatBridge.AlienJammerActive then
 		local dCfg = GameConfig.PlotDrones[p.PlotDroneLevel]
 		if dCfg then droneMult = dCfg.DropperBoost end
 	end
+	-- Clear-Sky Telemetry Surge (reward for defeating the Alien Jammer!) doubles passive HQ Vault output!
+	local telemetryMult = (os.clock() < (CombatBridge.ClearSkyTelemetryUntil or 0)) and 2.0 or 1.0
 	local rebirthMult = GameConfig.GetRebirthCashMult(p.Rebirths)
-	return math.floor(dropCfg.CashPerSec * droneMult * rebirthMult)
+	return math.floor(dropCfg.CashPerSec * droneMult * telemetryMult * rebirthMult)
 end
 
 function PlayerState.GrantHappyPupBuff(player)
@@ -200,6 +207,7 @@ function PlayerState.Serialize(player)
 		Cash = p.Cash,
 		MeteorsMined = p.MeteorsMined,
 		MonstersDefeated = p.MonstersDefeated,
+		BossTrophies = p.BossTrophies,
 		Rebirths = p.Rebirths,
 		MeteorPieces = p.MeteorPieces,
 		CargoValue = p.CargoValue,
@@ -222,6 +230,7 @@ function PlayerState.SyncAttributes(player)
 
 	local maxCap = PlayerState.GetMaxStorage(player)
 	setAttrIfChanged(player, "Rebirths", p.Rebirths)
+	setAttrIfChanged(player, "BossTrophies", p.BossTrophies)
 	setAttrIfChanged(player, "BackpackLevel", p.BackpackLevel)
 	setAttrIfChanged(player, "DrillLevel", p.DrillLevel)
 	setAttrIfChanged(player, "BlasterLevel", p.BlasterLevel)
@@ -300,11 +309,11 @@ function PlayerState.AddMeteorPieces(player, pieceCount, valuePerPiece, popupPos
 
 	local fullMsg
 	if (p.InVehicleId or 0) > 0 then
-		fullMsg = "Cargo FULL (" .. tostring(p.MeteorPieces) .. "/" .. tostring(maxCap) .. ")! Drive to HQ Sell Pad (+25% Hauler Bonus)!"
+		fullMsg = "Cargo FULL (" .. tostring(p.MeteorPieces) .. "/" .. tostring(maxCap) .. ")! Drive to V.S.A. Launch Bay (+25% Aerospace Bonus)!"
 	elseif (p.EquippedVehicle or 0) > 0 then
 		fullMsg = "Storage FULL (" .. tostring(p.MeteorPieces) .. "/" .. tostring(maxCap) .. ")! Click GO TO HQ or spawn your ride to sell!"
 	else
-		fullMsg = "Backpack FULL (" .. tostring(p.MeteorPieces) .. "/" .. tostring(maxCap) .. ")! Walk or click GO TO HQ to sell at the green pad!"
+		fullMsg = "Backpack FULL (" .. tostring(p.MeteorPieces) .. "/" .. tostring(maxCap) .. ")! Walk or click GO TO HQ to sell at the Launch Bay!"
 	end
 
 	if remaining <= 0 then
@@ -339,8 +348,7 @@ function PlayerState.AddMeteorPieces(player, pieceCount, valuePerPiece, popupPos
 	return taken, justFilled
 end
 
--- Sell all collected Meteor Pieces at Brand Blvd HQ Sell Pad!
--- Stacks: Plot Sell Multiplier x Drive-In Bonus (+25%) x Happy Pup Bonus (+20%) x Rebirth Cash Mult x R3+ Perk!
+-- Sell all collected Meteor Pieces at Brand Blvd HQ Launch Bay Sell Pad!
 function PlayerState.SellAllCargo(player, sellPos)
 	local p = profiles[player]
 	if not p or p.MeteorPieces <= 0 then return 0 end
@@ -364,10 +372,10 @@ function PlayerState.SellAllCargo(player, sellPos)
 	PlayerState.SyncAttributes(player)
 
 	local tags = {}
-	if isDriving then table.insert(tags, "+25% Drive-In") end
-	if pupActive then table.insert(tags, "+20% Pup Buff") end
-	if plotMult > 1 then table.insert(tags, string.format("%.2fx Plot", plotMult)) end
-	if r3Perk > 1 then table.insert(tags, "+25% R3+ Perk") end
+	if isDriving then table.insert(tags, "+25% Aerospace") end
+	if pupActive then table.insert(tags, "+20% Astro-Pup") end
+	if plotMult > 1 then table.insert(tags, string.format("%.2fx Bay", plotMult)) end
+	if r3Perk > 1 then table.insert(tags, "+25% F3+ Perk") end
 	local bonusStr = #tags > 0 and (" (" .. table.concat(tags, ", ") .. ")") or ""
 
 	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
@@ -375,29 +383,28 @@ function PlayerState.SellAllCargo(player, sellPos)
 	if visualFX then
 		visualFX:FireClient(player, "MeteorBurst", {
 			Position = sellPos or Vector3.new(64, 4, 22),
-			Color = Color3.fromRGB(70, 235, 115),
+			Color = Color3.fromRGB(55, 235, 165),
 			Size = 15,
 		})
 		visualFX:FireClient(player, "CreditPopup", {
 			Amount = totalCash,
 			Position = sellPos,
-			Reason = "Sold " .. tostring(piecesSold) .. " Pieces" .. bonusStr,
+			Reason = "Sold " .. tostring(piecesSold) .. " Star-Ore" .. bonusStr,
 		})
 	end
 	return totalCash
 end
 
--- Soft Reset ("Cosmic Rebirth") for Permanent Cash, Piece, Speed, and Perk Scaling!
+-- Soft Reset ("Apollo-Glendale Flight Launch") for Permanent Cash, Ore, Speed, and Wing Perks!
 function PlayerState.PerformRebirth(player)
 	local p = profiles[player]
 	if not p then return false, "No profile" end
 
 	local cost = GameConfig.GetRebirthCost(p.Rebirths)
 	if p.Cash < cost then
-		return false, "Need " .. formatCash(cost - p.Cash) .. " more to Rebirth!"
+		return false, "Need " .. formatCash(cost - p.Cash) .. " more to launch Flight " .. tostring(p.Rebirths + 1) .. "!"
 	end
 
-	-- Unsitting player & cleaning up active vehicle cleanly
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if hum and hum.SeatPart then
@@ -429,19 +436,18 @@ function PlayerState.PerformRebirth(player)
 	p.PlotVaultCash = 0
 	p.HappyPupUntil = 0
 
-	-- Rebirth 2+ Perk: Keep Dog Leashes permanently across Rebirths!
+	-- Flight 2+ Perk: Keep Astro-Pup Leashes permanently!
 	if p.Rebirths < 2 then
 		p.LeashLevel = 1
 	end
 
-	-- Apply Rebirth 1+ permanent WalkSpeed bonus immediately!
 	if hum then
 		hum.WalkSpeed = math.floor(20 * GameConfig.GetRebirthSpeedBonus(p.Rebirths))
 	end
 
 	PlayerState.SyncAttributes(player)
 	return true, string.format(
-		"COSMIC REBIRTH %d! Permanent %.2fx Cash & %.2fx Meteor Pieces unlocked!",
+		"🚀 APOLLO-GLENDALE FLIGHT %d LAUNCHED! Permanent %.2fx Funding & %.2fx Star-Ore unlocked!",
 		p.Rebirths,
 		GameConfig.GetRebirthCashMult(p.Rebirths),
 		GameConfig.GetRebirthPieceMult(p.Rebirths)
@@ -459,6 +465,13 @@ function PlayerState.RecordSlime(player)
 	local p = profiles[player]
 	if not p then return end
 	p.MonstersDefeated += 1
+end
+
+function PlayerState.RecordBossVictory(player)
+	local p = profiles[player]
+	if not p then return end
+	p.BossTrophies = (p.BossTrophies or 0) + 1
+	PlayerState.SyncAttributes(player)
 end
 
 return PlayerState

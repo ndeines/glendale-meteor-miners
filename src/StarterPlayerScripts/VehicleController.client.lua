@@ -64,7 +64,7 @@ local c = Instance.new("UICorner")
 c.CornerRadius = UDim.new(0, 16)
 c.Parent = driveBar
 local st = Instance.new("UIStroke")
-st.Color = Color3.fromRGB(70, 220, 255)
+st.Color = Color3.fromRGB(36, 195, 188)
 st.Thickness = 2
 st.Parent = driveBar
 
@@ -72,8 +72,8 @@ local hintLbl = Instance.new("TextLabel")
 hintLbl.Size = UDim2.new(0.54, 0, 1, 0)
 hintLbl.Position = UDim2.new(0.03, 0, 0, 0)
 hintLbl.BackgroundTransparency = 1
-hintLbl.Text = "Ram Meteors to Scoop! (+25% Drive-In Sell)\nWASD Drive • Shift Boost • Road Turbo Pads!"
-hintLbl.TextColor3 = Color3.fromRGB(220, 240, 255)
+hintLbl.Text = "Ram Meteors to Scoop! (+25% Launch Bay)\nWASD Drive • Shift Boost • Road Turbo Pads!"
+hintLbl.TextColor3 = Color3.fromRGB(220, 244, 250)
 hintLbl.Font = Enum.Font.GothamBold
 hintLbl.TextSize = 12
 hintLbl.TextXAlignment = Enum.TextXAlignment.Left
@@ -227,7 +227,11 @@ RunService.Heartbeat:Connect(function()
 	local steer = currentSeat.SteerFloat
 
 	local turboActive = now < roadTurboUntil
+	local orbitalActive = workspace:GetAttribute("OrbitalBeaconActive") == true
 	local speed = boosting and boostSpeed or maxSpeed
+	if orbitalActive then
+		speed = speed * 1.30
+	end
 	if turboActive then
 		speed = speed * 1.35
 		-- Keep gentle forward turbo momentum even if player briefly eases off W!
@@ -251,7 +255,7 @@ RunService.Heartbeat:Connect(function()
 	av.AngularVelocity = Vector3.new(0, steer * turnSpeed * turnSign, 0)
 
 	if camera then
-		local targetFov = turboActive and 80 or (boosting and math.abs(throttle) > 0.1 and 75 or 70)
+		local targetFov = turboActive and 80 or ((boosting or orbitalActive) and math.abs(throttle) > 0.1 and 75 or 70)
 		camera.FieldOfView = camera.FieldOfView + (targetFov - camera.FieldOfView) * 0.12
 	end
 
@@ -259,9 +263,13 @@ RunService.Heartbeat:Connect(function()
 		boostBtn.BackgroundColor3 = Color3.fromRGB(45, 225, 255)
 		boostBtn.Text = "⚡ TURBO!"
 		st.Color = Color3.fromRGB(255, 235, 70)
+	elseif orbitalActive then
+		boostBtn.BackgroundColor3 = boosting and Color3.fromRGB(255, 95, 50) or Color3.fromRGB(248, 195, 65)
+		boostBtn.Text = "🛰️ +30%"
+		st.Color = Color3.fromRGB(248, 195, 65)
 	else
 		boostBtn.BackgroundColor3 = boosting and Color3.fromRGB(255, 95, 50) or Color3.fromRGB(255, 165, 35)
 		boostBtn.Text = "⚡ BOOST"
-		st.Color = Color3.fromRGB(70, 220, 255)
+		st.Color = Color3.fromRGB(36, 195, 188)
 	end
 end)

@@ -208,6 +208,14 @@ local function createMonsterModel(cfg, x, z, isBoss)
 		light.Brightness = 3.5
 		light.Range = 55
 		light.Parent = body
+
+		-- Sleek retro-sci-fi molten plasma rim outline on the Boss (1 single Highlight = ultra-fast!)
+		local hl = Instance.new("Highlight")
+		hl.FillTransparency = 1
+		hl.OutlineColor = Color3.fromRGB(255, 115, 45)
+		hl.OutlineTransparency = 0.1
+		hl.DepthMode = Enum.HighlightDepthMode.Occluded
+		hl.Parent = model
 	else
 		for i = 1, 4 do
 			entry.Legs[i] = makeMonsterPart(
@@ -317,22 +325,30 @@ local function damageMonster(monsterModel, player, damage, hitPos)
 		if isBoss then
 			for contributor, _ in pairs(bossContributors) do
 				if contributor and contributor.Parent == Players then
-					PlayerState.AddCredits(contributor, reward, pos, "DREAD TITAN BANISHED!")
+					PlayerState.AddCredits(contributor, reward, pos, "CORE-GOLEM STABILIZED + HQ TROPHY!")
 					PlayerState.RecordSlime(contributor)
+					PlayerState.RecordBossVictory(contributor)
 				end
 			end
 			if player and not bossContributors[player] then
-				PlayerState.AddCredits(player, reward, pos, "DREAD TITAN BANISHED!")
+				PlayerState.AddCredits(player, reward, pos, "CORE-GOLEM STABILIZED + HQ TROPHY!")
+				PlayerState.RecordBossVictory(player)
 			end
 			bossContributors = {}
 			activeBoss = nil
-			BossAlert:FireAllClients("Defeated", { Winner = player and player.Name or "Glendale Team" })
-			fireNearbyFX(pos, 450, "MeteorBurst", { Position = pos, Color = Color3.fromRGB(255, 95, 35), Size = 28 })
+			BossAlert:FireAllClients("Defeated", { Winner = player and player.Name or "V.S.A. Crew" })
+			fireNearbyFX(pos, 450, "MeteorBurst", { Position = pos, Color = Color3.fromRGB(255, 165, 55), Size = 28 })
+			if CombatBridge.ActivateOrbitalBeacon then
+				CombatBridge.ActivateOrbitalBeacon(180)
+			end
 		else
-			local reason = mult > 1 and "Alien Invader Banished (2x!)" or "Monster Banished!"
+			local reason = mult > 1 and "Probe-Bot Cleared (2x!)" or "Monster Cleared!"
 			if player then
 				PlayerState.AddCredits(player, reward, pos, reason)
 				PlayerState.RecordSlime(player)
+			end
+			if CombatBridge.AlienJammerActive and CombatBridge.OnInvasionKill then
+				CombatBridge.OnInvasionKill(player)
 			end
 			fireNearbyFX(pos, 260, "MeteorBurst", { Position = pos, Color = eyeColor, Size = 10 })
 		end

@@ -1,24 +1,30 @@
 -- WorldEventManager.server.lua (ServerScriptService/WorldEventManager)
--- Coordinates Glendale's rotating multiplayer World Events so they never overlap
--- and stay lightweight & exciting:
---   1. METEOR SHOWER (25s) — Twilight sky, 2x Meteor Credits, 18+ meteors rain from the sky!
---   2. ALIEN UFO INVASION (30s) — Giant spinning UFO Mothership glides over Glendale,
---      beams down fresh Crater Monsters, 2x Monster Credits!
---   3. OBSIDIAN DREAD TITAN — Towering Boss drops into Nibley Park for co-op teamwork!
+-- Coordinates Glendale's Verdugo Space Agency (V.S.A.) high-stakes rotating World Events:
+--   1. METEOR SHOWER (26s) — Golden-twilight sky, 2x Star-Ore Value, 20 fresh meteors!
+--   2. ALIEN SIGNAL JAMMER INTERCEPT (32s) — Polished-chrome Survey Saucer jams Orbiting Plot Drones;
+--      pop 6 Probe-Bots to break the jammer early & trigger 2-min 2x CLEAR-SKY TELEMETRY + Data Capsule Cash!
+--   3. SEISMIC CORE-GOLEM AT NIBLEY PARK (180s) — Stabilize in time for 3-min ORBITAL BEACON
+--      (+30% Speed & 1.5x Meteor Value town-wide) + permanent HQ Mission Trophy;
+--      if timer expires, triggers a hilarious harmless 15s ZERO-G GRAVITY QUAKE (moon-jumps!)!
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local RunService = game:GetService("RunService")
 
+local PlayerState = require(ServerScriptService:WaitForChild("PlayerState"))
 local CombatBridge = require(ServerScriptService:WaitForChild("CombatBridge"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local WorldEvent = Remotes:WaitForChild("WorldEvent")
+local BossAlert = Remotes:WaitForChild("BossAlert")
 
-local QUIET_INTERVAL = 42 -- Seconds between major world events
-
--- Track current event so late-joining players see the live banner right away!
+local QUIET_INTERVAL = 42
 local currentEventInfo = nil
+
+workspace:SetAttribute("AlienJammerActive", false)
+workspace:SetAttribute("ClearSkyTelemetryActive", false)
+workspace:SetAttribute("OrbitalBeaconActive", false)
+workspace:SetAttribute("ZeroGQuakeActive", false)
 
 Players.PlayerAdded:Connect(function(player)
 	task.delay(2, function()
@@ -33,7 +39,96 @@ Players.PlayerAdded:Connect(function(player)
 	end)
 end)
 
--- Lightweight 8-part Alien Mothership UFO (only exists during Alien Invasion!)
+-- Activate Town-Wide Brand Blvd Orbital Beacon (+30% Move/Vehicle Speed + 1.5x Meteor Value!)
+local orbitalToken = 0
+local function activateOrbitalBeacon(durationSec)
+	orbitalToken += 1
+	local myToken = orbitalToken
+	local dur = durationSec or 180
+	CombatBridge.OrbitalBeaconUntil = os.clock() + dur
+	workspace:SetAttribute("OrbitalBeaconActive", true)
+
+	-- Boost all players' WalkSpeed immediately!
+	for _, p in ipairs(Players:GetPlayers()) do
+		local hum = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+		if hum then
+			local prof = PlayerState.Get(p)
+			local rb = prof and prof.Rebirths or 0
+			hum.WalkSpeed = math.floor(20 * (rb >= 1 and 1.15 or 1.0) * 1.30)
+		end
+	end
+
+	WorldEvent:FireAllClients("BuffAlert", {
+		Kind = "OrbitalBeacon",
+		Message = "🛰️ BRAND BLVD ORBITAL BEACON ACTIVE! +30% Speed & 1.5x Meteor Value for 3 minutes!",
+	})
+
+	task.delay(dur, function()
+		if orbitalToken == myToken then
+			workspace:SetAttribute("OrbitalBeaconActive", false)
+			for _, p in ipairs(Players:GetPlayers()) do
+				local hum = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+				if hum then
+					local prof = PlayerState.Get(p)
+					local rb = prof and prof.Rebirths or 0
+					hum.WalkSpeed = math.floor(20 * (rb >= 1 and 1.15 or 1.0))
+				end
+			end
+		end
+	end)
+end
+CombatBridge.ActivateOrbitalBeacon = activateOrbitalBeacon
+
+-- Activate 2-Minute Clear-Sky Telemetry Surge (2x HQ Refinery & Sputnik Drone output!)
+local telemetryToken = 0
+local function activateClearSkyTelemetry(durationSec)
+	telemetryToken += 1
+	local myToken = telemetryToken
+	local dur = durationSec or 120
+	CombatBridge.ClearSkyTelemetryUntil = os.clock() + dur
+	workspace:SetAttribute("ClearSkyTelemetryActive", true)
+
+	for _, p in ipairs(Players:GetPlayers()) do
+		PlayerState.SyncAttributes(p)
+		local char = p.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		PlayerState.AddCredits(p, 350, hrp and (hrp.Position + Vector3.new(0, 4, 0)) or Vector3.new(0, 8, 40), "Data Capsule Bonus!")
+	end
+
+	WorldEvent:FireAllClients("BuffAlert", {
+		Kind = "ClearSkyTelemetry",
+		Message = "📡 SIGNAL JAMMER SHATTERED! 2x HQ Refinery & Drone Surge for 2 minutes + Data Capsule Cash!",
+	})
+
+	task.delay(dur, function()
+		if telemetryToken == myToken then
+			workspace:SetAttribute("ClearSkyTelemetryActive", false)
+			for _, p in ipairs(Players:GetPlayers()) do
+				PlayerState.SyncAttributes(p)
+			end
+		end
+	end)
+end
+
+-- Playful 15-Second Zero-G Gravity Quake when Core-Golem timer expires (fun moon-jumps, zero punishment!)
+local function triggerZeroGQuake()
+	workspace:SetAttribute("ZeroGQuakeActive", true)
+	workspace.Gravity = 58
+	WorldEvent:FireAllClients("BuffAlert", {
+		Kind = "ZeroGQuake",
+		Message = "🌍 ZERO-G GRAVITY QUAKE! Enjoy 15 seconds of Glendale Moon-Jumps!",
+	})
+	task.delay(15, function()
+		workspace.Gravity = 196.2
+		workspace:SetAttribute("ZeroGQuakeActive", false)
+		WorldEvent:FireAllClients("BuffAlert", {
+			Kind = "ZeroGEnded",
+			Message = "🛰️ Gravity stabilized across Glendale! Great job, V.S.A. crew!",
+		})
+	end)
+end
+
+-- Sleek 1960s Polished-Chrome Alien Survey Mothership (only exists during Signal Jammer Intercept!)
 local function spawnMothership()
 	local ufo = Instance.new("Model")
 	ufo.Name = "AlienMothershipUFO"
@@ -54,18 +149,19 @@ local function spawnMothership()
 		return p
 	end
 
-	local hull = part("Hull", Vector3.new(10, 74, 74), Color3.fromRGB(28, 32, 42), Enum.Material.CorrodedMetal, Enum.PartType.Cylinder)
-	local dome = part("Dome", Vector3.new(30, 18, 30), Color3.fromRGB(60, 245, 95), Enum.Material.Neon, Enum.PartType.Ball, 0.25)
-	local ring = part("GlowRing", Vector3.new(3.5, 82, 82), Color3.fromRGB(80, 255, 90), Enum.Material.Neon, Enum.PartType.Cylinder, 0.15)
-	local beam = part("TractorBeam", Vector3.new(145, 22, 22), Color3.fromRGB(85, 255, 100), Enum.Material.Neon, Enum.PartType.Cylinder, 0.72)
+	-- Polished silver-chrome retro saucer hull + turquoise-cyan tractor ray!
+	local hull = part("Hull", Vector3.new(10, 76, 76), Color3.fromRGB(205, 214, 226), Enum.Material.Metal, Enum.PartType.Cylinder)
+	local dome = part("Dome", Vector3.new(30, 18, 30), Color3.fromRGB(65, 235, 225), Enum.Material.Neon, Enum.PartType.Ball, 0.25)
+	local ring = part("GlowRing", Vector3.new(3.5, 84, 84), Color3.fromRGB(80, 255, 175), Enum.Material.Neon, Enum.PartType.Cylinder, 0.15)
+	local beam = part("TractorBeam", Vector3.new(145, 22, 22), Color3.fromRGB(75, 235, 215), Enum.Material.Neon, Enum.PartType.Cylinder, 0.72)
 
 	local pods = {}
 	for i = 1, 4 do
-		pods[i] = part("Pod" .. tostring(i), Vector3.new(8, 8, 8), Color3.fromRGB(140, 255, 75), Enum.Material.Neon, Enum.PartType.Ball)
+		pods[i] = part("Pod" .. tostring(i), Vector3.new(8, 8, 8), Color3.fromRGB(115, 255, 225), Enum.Material.Neon, Enum.PartType.Ball)
 	end
 
 	local light = Instance.new("PointLight")
-	light.Color = Color3.fromRGB(95, 255, 90)
+	light.Color = Color3.fromRGB(80, 240, 215)
 	light.Brightness = 3.5
 	light.Range = 60
 	light.Parent = hull
@@ -105,8 +201,8 @@ local function runMeteorShower()
 	CombatBridge.MeteorCreditMult = 2.0
 	currentEventInfo = {
 		Type = "MeteorShower",
-		Title = "☄ METEOR SHOWER OVER GLENDALE!",
-		Subtitle = "Fresh meteors raining down • 2x METEOR VALUE ($)",
+		Title = "☄ VERDUGO STAR-ORE SHOWER!",
+		Subtitle = "Star-Beacon pulsing • Fresh meteors + 2x STAR-ORE VALUE ($)",
 		Duration = duration,
 		Remaining = duration,
 	}
@@ -128,12 +224,37 @@ local function runMeteorShower()
 end
 
 local function runAlienInvasion()
-	local duration = 30
+	local duration = 34
+	local goal = 6
 	CombatBridge.MonsterCreditMult = 2.0
+	CombatBridge.AlienJammerActive = true
+	CombatBridge.InvasionKills = 0
+	CombatBridge.InvasionGoal = goal
+	workspace:SetAttribute("AlienJammerActive", true)
+
+	for _, p in ipairs(Players:GetPlayers()) do
+		PlayerState.SyncAttributes(p)
+	end
+
+	local jammerCleared = false
+	CombatBridge.OnInvasionKill = function()
+		if jammerCleared or not CombatBridge.AlienJammerActive then return end
+		CombatBridge.InvasionKills += 1
+		if currentEventInfo then
+			currentEventInfo.Subtitle = string.format(
+				"DRONES JAMMED! Pop %d/%d Probe-Bots for 2x Telemetry Surge!",
+				math.min(goal, CombatBridge.InvasionKills), goal
+			)
+		end
+		if CombatBridge.InvasionKills >= goal then
+			jammerCleared = true
+		end
+	end
+
 	currentEventInfo = {
 		Type = "AlienInvasion",
-		Title = "🛸 ALIEN UFO INVASION!",
-		Subtitle = "Mothership deploying Crater Monsters • 2x CASH ($)",
+		Title = "🛸 ALIEN SIGNAL JAMMER INTERCEPT!",
+		Subtitle = "DRONES JAMMED! Pop 0/6 Probe-Bots for 2x Telemetry Surge!",
 		Duration = duration,
 		Remaining = duration,
 	}
@@ -145,7 +266,6 @@ local function runAlienInvasion()
 	local elapsed = 0
 	local stepAccum = 0
 
-	-- 20Hz BulkMoveTo Mothership glide across Glendale!
 	local conn
 	conn = RunService.Heartbeat:Connect(function(dt)
 		if not ufo.Model or not ufo.Model.Parent then
@@ -162,9 +282,8 @@ local function runAlienInvasion()
 		if elapsed < 2.2 then
 			local a = elapsed / 2.2
 			hoverY = 260 - 115 * (1 - (1 - a) * (1 - a))
-		elseif elapsed > duration - 2.2 then
-			local a = math.clamp((elapsed - (duration - 2.2)) / 2.2, 0, 1)
-			hoverY = 145 + 160 * (a * a)
+		elseif jammerCleared or elapsed > duration - 2.2 then
+			hoverY = ufoPos.Y + 4.5
 		else
 			hoverY = 145 + math.sin(elapsed * 2.2) * 5
 		end
@@ -174,25 +293,38 @@ local function runAlienInvasion()
 		positionMothership(ufo, ufoPos, spin)
 	end)
 
-	-- Pass LIVE ufoPos getter so tractor beams always shoot from the moving Mothership!
 	local function getLiveUfoPos()
 		return ufoPos
 	end
-	task.delay(2.5, function()
-		if CombatBridge.SpawnInvasionWave then
+	task.delay(2.0, function()
+		if CombatBridge.AlienJammerActive and CombatBridge.SpawnInvasionWave then
 			CombatBridge.SpawnInvasionWave(8, getLiveUfoPos)
 		end
 	end)
 	task.delay(14, function()
-		if CombatBridge.SpawnInvasionWave then
+		if CombatBridge.AlienJammerActive and CombatBridge.SpawnInvasionWave then
 			CombatBridge.SpawnInvasionWave(6, getLiveUfoPos)
 		end
 	end)
 
 	for sec = duration, 1, -1 do
+		if jammerCleared then break end
 		currentEventInfo.Remaining = sec
-		WorldEvent:FireAllClients("Tick", { Remaining = sec, Duration = duration })
+		WorldEvent:FireAllClients("Tick", {
+			Remaining = sec,
+			Duration = duration,
+			Subtitle = currentEventInfo.Subtitle,
+		})
 		task.wait(1)
+	end
+
+	CombatBridge.AlienJammerActive = false
+	CombatBridge.OnInvasionKill = nil
+	workspace:SetAttribute("AlienJammerActive", false)
+	CombatBridge.MonsterCreditMult = 1.0
+
+	if jammerCleared then
+		task.wait(1.0) -- Brief warp-out climb
 	end
 
 	if conn then conn:Disconnect() end
@@ -200,27 +332,39 @@ local function runAlienInvasion()
 		ufo.Model:Destroy()
 	end
 
-	CombatBridge.MonsterCreditMult = 1.0
 	currentEventInfo = nil
-	WorldEvent:FireAllClients("End", { Type = "AlienInvasion" })
+	WorldEvent:FireAllClients("End", { Type = "AlienInvasion", Cleared = jammerCleared })
+
+	if jammerCleared then
+		activateClearSkyTelemetry(120)
+	else
+		for _, p in ipairs(Players:GetPlayers()) do
+			PlayerState.SyncAttributes(p)
+		end
+	end
 end
 
 local function runDreadBossEvent()
 	if CombatBridge.SpawnDreadBoss then
 		CombatBridge.SpawnDreadBoss()
 	end
+	local duration = 180
 	local waited = 0
-	while CombatBridge.IsBossActive and CombatBridge.IsBossActive() and waited < 180 do
+	while CombatBridge.IsBossActive and CombatBridge.IsBossActive() and waited < duration do
+		BossAlert:FireAllClients("Timer", { Remaining = duration - waited })
 		task.wait(2)
 		waited += 2
 	end
-	-- Cleanly despawn Boss on 180s timeout so banners & events never stack!
-	if CombatBridge.IsBossActive and CombatBridge.IsBossActive() and CombatBridge.DespawnDreadBoss then
-		CombatBridge.DespawnDreadBoss()
+	-- If the Seismic Core-Golem wasn't stabilized in time -> playful 15s Zero-G Gravity Quake!
+	if CombatBridge.IsBossActive and CombatBridge.IsBossActive() then
+		if CombatBridge.DespawnDreadBoss then
+			CombatBridge.DespawnDreadBoss()
+		end
+		triggerZeroGQuake()
 	end
 end
 
--- Main Coordinated Glendale World Event Loop!
+-- Main Coordinated Glendale V.S.A. World Event Loop!
 task.spawn(function()
 	task.wait(18)
 

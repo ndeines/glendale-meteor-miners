@@ -647,54 +647,76 @@ def build_glendale_map(workspace_node):
         add_surface_sign(bpad, ">> TURBO >>", bg_rgb=(12, 85, 135), text_rgb=(255, 245, 110), face="Top")
         boost_pads.add(bpad)
 
-    # 4. BRAND BLVD METEOR HQ & MULTIPLAYER GARAGE PLAZA (Widened to X=-150..+150 so all 6 Plots sit flush!)
+    # 4. VERDUGO SPACE AGENCY (V.S.A.) — BRAND BLVD GOOGIE MISSION CONTROL HQ!
     hq = gmap.add(make_folder("BrandBlvdHQ"))
-    hq.add(make_part("HQ_PlazaPad", (0, 0.18, 40), (300, 0.3, 160), (216, 218, 224), material="Pavement"))
-    hq.add(make_part("HQ_CenterCircle", (0, 0.34, 40), (0.15, 58, 58), (44, 54, 82), material="SmoothPlastic", shape="Cylinder", rot=(0, 0, 90)))
-    hq.add(make_part("HQ_GlowRing", (0, 0.37, 40), (0.12, 62, 62), (70, 215, 255), material="Neon", shape="Cylinder", rot=(0, 0, 90), can_collide=False))
+    hq.add(make_part("HQ_PlazaPad", (0, 0.18, 40), (300, 0.3, 160), (226, 222, 212), material="Concrete"))
+    hq.add(make_part("HQ_CenterCircle", (0, 0.34, 40), (0.15, 58, 58), (28, 42, 64), material="SmoothPlastic", shape="Cylinder", rot=(0, 0, 90)))
+    hq.add(make_part("HQ_GlowRing", (0, 0.37, 40), (0.12, 62, 62), (36, 188, 178), material="Neon", shape="Cylinder", rot=(0, 0, 90), can_collide=False))
+    # Mid-Century Atomic Starburst Emblem inlaid into HQ Center Circle!
+    for star_rot in (0, 45, 90, 135):
+        hq.add(make_part(f"HQ_StarRay_{star_rot}", (0, 0.43, 40), (38, 0.08, 2.2), (245, 190, 65), material="Neon", rot=(0, star_rot, 0), can_collide=False))
 
-    # 4 Multiplayer Spawn Pads around the HQ center circle!
+    # 4 Multiplayer Spawn Pads around the HQ center circle (Googie Teal!)
     for i, (sx, sz) in enumerate([(-22, 40), (22, 40), (0, 18), (0, 62)]):
-        hq.add(make_spawn(f"SpawnPad_{i+1}", (sx, 0.6, sz), size=(10, 0.6, 10), rgb=(65, 215, 255)))
+        hq.add(make_spawn(f"SpawnPad_{i+1}", (sx, 0.6, sz), size=(10, 0.6, 10), rgb=(36, 188, 178)))
 
-    # HQ Garage Building on the North side of Plaza (3 symmetrical wide bays!)
-    hq.add(make_part("HQ_GarageBack", (0, 13, -24), (84, 26, 22), (42, 52, 78), material="Metal"))
-    hq.add(make_part("HQ_GarageRoof", (0, 27, -18), (90, 3, 36), (255, 175, 45), material="SmoothPlastic"))
+    # V.S.A. Googie Mission Control Building on North side of Plaza (brushed aluminum + alabaster arches!)
+    hq.add(make_part("HQ_GarageBack", (0, 13, -24), (86, 26, 22), (212, 218, 226), material="Metal"))
+    hq.add(make_part("HQ_GarageTrim", (0, 23.5, -12.6), (88, 2.2, 1.2), (36, 180, 168), material="Neon", can_collide=False))
+    hq.add(make_part("HQ_GarageRoof", (0, 27, -18), (94, 2.8, 38), (244, 238, 226), material="SmoothPlastic"))
+    # Brushed-aluminum bay pillars + golden accent ribs
     for bx in (-40, -13, 13, 40):
-        hq.add(make_part(f"HQ_BayPillar_{bx}", (bx, 11, -2), (3, 22, 3), (70, 220, 255), material="Neon"))
+        hq.add(make_part(f"HQ_BayPillar_{bx}", (bx, 11, -2), (3.2, 22, 3.2), (195, 206, 218), material="Metal"))
+        hq.add(make_part(f"HQ_BayLight_{bx}", (bx, 11, -0.3), (0.8, 18, 0.6), (36, 205, 195), material="Neon", can_collide=False))
 
-    # Glowing Cyan Interactive ShopPad (West side of HQ Plaza)
-    shop_pad = make_part("ShopPad", (-64, 0.45, 22), (24, 0.5, 24), (60, 195, 255), material="Neon")
-    add_surface_sign(shop_pad, "SHOP & GARAGE\nUPGRADES", bg_rgb=(18, 42, 82), text_rgb=(255, 255, 255), face="Top")
+    # Sweeping White Googie Parabolic Roof Arches over the Mission Control Hangar!
+    for arch_idx, ax in enumerate((-26.5, 0, 26.5)):
+        hq.add(make_part(f"HQ_GoogieArchTop_{arch_idx}", (ax, 33.5, -16), (22, 2.0, 28), (248, 244, 236), material="SmoothPlastic"))
+        hq.add(make_part(f"HQ_GoogieArchL_{arch_idx}", (ax - 13.5, 29.8, -16), (9.5, 2.0, 28), (248, 244, 236), material="SmoothPlastic", rot=(0, 0, 32)))
+        hq.add(make_part(f"HQ_GoogieArchR_{arch_idx}", (ax + 13.5, 29.8, -16), (9.5, 2.0, 28), (248, 244, 236), material="SmoothPlastic", rot=(0, 0, -32)))
+        hq.add(make_part(f"HQ_ArchGlass_{arch_idx}", (ax, 29.6, -2.5), (21, 5.2, 0.8), (120, 215, 225), material="Glass", transparency=0.35, can_collide=False))
+
+    # Iconic Rooftop JPL Deep-Space Radar Dish Tower (animated gently by PlotManager/NPCManager!)
+    radar = hq.add(make_folder("HQ_Radar"))
+    radar.add(make_part("RadarBase", (-26.5, 39.0, -20), (10, 10, 10), (226, 228, 234), material="Metal"))
+    radar.add(make_part("RadarCollar", (-26.5, 44.5, -20), (11.5, 1.4, 11.5), (36, 188, 178), material="Neon", can_collide=False))
+    radar.add(make_part("RadarDish", (-26.5, 50.5, -20), (2.2, 18, 18), (235, 240, 246), material="Metal", shape="Cylinder", rot=(0, 0, 58)))
+    radar.add(make_part("RadarFeed", (-21.0, 54.5, -20), (1.0, 7.5, 1.0), (245, 185, 55), material="Neon", rot=(0, 0, -32), can_collide=False))
+
+    # Glowing Googie Teal Interactive ShopPad (West side of HQ Plaza)
+    shop_pad = make_part("ShopPad", (-64, 0.45, 22), (24, 0.5, 24), (36, 195, 188), material="Neon")
+    add_surface_sign(shop_pad, "V.S.A. HANGAR & LAB\nUPGRADES", bg_rgb=(20, 44, 68), text_rgb=(255, 245, 215), face="Top")
     hq.add(shop_pad)
 
-    # Glowing Emerald Drive-In SELL PAD (East side of HQ Plaza — step or drive straight over to cash in!)
-    sell_pad = make_part("SellPad", (64, 0.45, 22), (32, 0.5, 32), (55, 235, 110), material="Neon")
-    add_surface_sign(sell_pad, "$ SELL METEORS $\n+25% DRIVE-IN BONUS!", bg_rgb=(18, 92, 46), text_rgb=(255, 245, 110), face="Top")
+    # Glowing Emerald-Gold Drive-In LAUNCH BAY SELL PAD (East side of HQ Plaza!)
+    sell_pad = make_part("SellPad", (64, 0.45, 22), (32, 0.5, 32), (50, 225, 145), material="Neon")
+    add_surface_sign(sell_pad, "$ V.S.A. LAUNCH BAY SELL $\n+25% AEROSPACE DRIVE-IN!", bg_rgb=(18, 76, 62), text_rgb=(255, 232, 105), face="Top")
     hq.add(sell_pad)
 
-    # Tall Sell Refinery Arch + soft green sky beacon so kids can spot HQ Sell Pad from across Glendale!
-    hq.add(make_part("SellPillarL", (46, 11, 22), (2.6, 22, 2.6), (55, 235, 110), material="Neon"))
-    hq.add(make_part("SellPillarR", (82, 11, 22), (2.6, 22, 2.6), (55, 235, 110), material="Neon"))
-    sell_sign = make_part("SellSign", (64, 24, 22), (40, 8.5, 2.2), (16, 78, 40), material="SmoothPlastic")
-    add_surface_sign(sell_sign, "$ SELL METEOR PIECES HERE $", bg_rgb=(16, 78, 40), text_rgb=(255, 235, 80), face="Front")
-    add_surface_sign(sell_sign, "$ SELL METEOR PIECES HERE $", bg_rgb=(16, 78, 40), text_rgb=(255, 235, 80), face="Back")
+    # Retro-Futuristic Sell Refinery Arch + golden-teal sky beacon!
+    hq.add(make_part("SellPillarL", (46, 11, 22), (2.8, 22, 2.8), (212, 220, 230), material="Metal"))
+    hq.add(make_part("SellPillarR", (82, 11, 22), (2.8, 22, 2.8), (212, 220, 230), material="Metal"))
+    hq.add(make_part("SellTrimL", (46, 11, 23.6), (0.8, 20, 0.6), (55, 235, 155), material="Neon", can_collide=False))
+    hq.add(make_part("SellTrimR", (82, 11, 23.6), (0.8, 20, 0.6), (55, 235, 155), material="Neon", can_collide=False))
+    sell_sign = make_part("SellSign", (64, 24, 22), (42, 8.5, 2.2), (22, 54, 68), material="SmoothPlastic")
+    add_surface_sign(sell_sign, "$ SELL METEOR ORE HERE $", bg_rgb=(22, 54, 68), text_rgb=(255, 222, 85), face="Front")
+    add_surface_sign(sell_sign, "$ SELL METEOR ORE HERE $", bg_rgb=(22, 54, 68), text_rgb=(255, 222, 85), face="Back")
     hq.add(sell_sign)
     hq.add(
         make_part(
             "SellSkyBeacon",
             (64, 110, 22),
             (180, 4.5, 4.5),
-            (60, 245, 115),
+            (55, 235, 165),
             material="Neon",
             shape="Cylinder",
             rot=(0, 0, 90),
-            transparency=0.72,
+            transparency=0.74,
             can_collide=False,
         )
     )
 
-    # 6 Personal HQ Refinery Plots (auto-assigned to players on join by PlotManager!)
+    # 6 Personal V.S.A. Mission Control Refinery Plots (auto-assigned to players on join!)
     ref_plots = hq.add(make_folder("RefineryPlots"))
     plot_coords = [
         (-76, 94),
@@ -705,25 +727,39 @@ def build_glendale_map(workspace_node):
         (128, 36),
     ]
     for idx, (px, pz) in enumerate(plot_coords, start=1):
-        ref_plots.add(make_part(f"Plot_{idx}", (px, 0.36, pz), (34, 0.4, 30), (54, 62, 82), material="Concrete"))
-        ref_plots.add(make_part(f"PlotTrim_{idx}", (px, 0.38, pz), (35.2, 0.25, 31.2), (65, 200, 255), material="Neon", can_collide=False))
+        ref_plots.add(make_part(f"Plot_{idx}", (px, 0.36, pz), (34, 0.4, 30), (62, 70, 86), material="Concrete"))
+        ref_plots.add(make_part(f"PlotTrim_{idx}", (px, 0.38, pz), (35.2, 0.25, 31.2), (36, 195, 188), material="Neon", can_collide=False))
 
-    # HQ Rooftop Banner Sign
-    hq_sign = make_part("HQ_MainSign", (0, 35, -2), (76, 12, 2.0), (22, 32, 58), material="SmoothPlastic")
-    add_surface_sign(hq_sign, "GLENDALE METEOR MINERS HQ", bg_rgb=(22, 32, 58), text_rgb=(255, 225, 70), face="Front")
-    add_surface_sign(hq_sign, "GLENDALE METEOR MINERS HQ", bg_rgb=(22, 32, 58), text_rgb=(255, 225, 70), face="Back")
+    # V.S.A. Rooftop Banner Sign
+    hq_sign = make_part("HQ_MainSign", (0, 39.5, -2), (82, 11.5, 2.0), (24, 38, 62), material="SmoothPlastic")
+    add_surface_sign(hq_sign, "VERDUGO SPACE AGENCY • BRAND BLVD HQ", bg_rgb=(24, 38, 62), text_rgb=(255, 218, 90), face="Front")
+    add_surface_sign(hq_sign, "VERDUGO SPACE AGENCY • BRAND BLVD HQ", bg_rgb=(24, 38, 62), text_rgb=(255, 218, 90), face="Back")
     hq.add(hq_sign)
 
-    # Helpful Welcome Board on North-West side of HQ Plaza (clear of all 6 Refinery Plots!)
-    guide_board = make_part("HQ_GuideSign", (-68, 8.5, -16), (34, 13, 1.5), (26, 36, 62), material="SmoothPlastic", rot=(0, -18, 0))
+    # V.S.A. Mission Briefing Board on North-West side of HQ Plaza
+    guide_board = make_part("HQ_GuideSign", (-68, 8.5, -16), (36, 13, 1.5), (24, 38, 62), material="SmoothPlastic", rot=(0, -18, 0))
     add_surface_sign(
         guide_board,
-        "1. DRILL METEORS -> SELL AT GREEN PAD (+25% IN VEHICLE!)\n2. UPGRADE YOUR HQ REFINERY PLOT FOR PASSIVE $!\n3. REACH $500K FOR COSMIC REBIRTH MULTIPLIERS!",
-        bg_rgb=(26, 36, 62),
-        text_rgb=(170, 240, 255),
+        "V.S.A. MISSION BRIEFING:\n1. DRILL STAR-ORE -> SELL AT LAUNCH BAY (+25% IN RIDE!)\n2. UPGRADE YOUR CONTROL BAY & LAUNCH APOLLO-GLENDALE ($500K)!",
+        bg_rgb=(24, 38, 62),
+        text_rgb=(175, 245, 238),
         face="Front",
     )
     hq.add(guide_board)
+
+    # Mark Keppel V.S.A. Field Science Outpost (Brass Telescope + Rover Table for Dr. Maya Chen!)
+    keppel_outpost = hq.add(make_folder("KeppelScienceOutpost"))
+    keppel_outpost.add(make_part("ScienceTable", (-418, 2.2, 42), (7, 0.6, 3.6), (242, 236, 222), material="SmoothPlastic"))
+    keppel_outpost.add(make_part("TableLegL", (-421, 1.1, 42), (0.6, 2.2, 3.2), (175, 185, 198), material="Metal"))
+    keppel_outpost.add(make_part("TableLegR", (-415, 1.1, 42), (0.6, 2.2, 3.2), (175, 185, 198), material="Metal"))
+    keppel_outpost.add(make_part("TelescopeTripod", (-412, 2.2, 46), (1.2, 4.4, 1.2), (48, 56, 70), material="Metal"))
+    keppel_outpost.add(make_part("TelescopeTube", (-412, 4.8, 45.5), (1.1, 5.2, 1.1), (225, 178, 65), material="Metal", shape="Cylinder", rot=(0, 20, 62)))
+
+    # Nibley Park V.S.A. Seismic Monitor Station (for Scoutmaster Gus!)
+    nibley_station = hq.add(make_folder("NibleySeismicStation"))
+    nibley_station.add(make_part("SeismicPod", (388, 2.5, -52), (4.5, 5.0, 3.5), (236, 232, 220), material="Metal"))
+    nibley_station.add(make_part("SeismicScreen", (388, 3.6, -50.1), (3.4, 2.0, 0.3), (36, 220, 195), material="Neon", can_collide=False))
+    nibley_station.add(make_part("SeismicAntenna", (388, 7.5, -52), (0.5, 5.5, 0.5), (245, 185, 55), material="Metal"))
 
     # 5. WEST ANCHOR — MARK KEPPEL ELEMENTARY CAMPUS (X = -580..-400, Z = -170..+145)
     keppel = gmap.add(make_folder("MarkKeppelSchool"))
@@ -983,40 +1019,43 @@ def build_place():
     ws.add(cam)
     build_glendale_map(ws)
 
-    # Sunny Southern California afternoon Lighting!
+    # JPL Golden-Hour Southern California Lighting!
     lighting = XmlNode(
         "Lighting",
         "Lighting",
         [
-            '<string name="TimeOfDay">14:30:00</string>',
-            '<float name="Brightness">2.4</float>',
-            '<Color3 name="Ambient"><R>0.38</R><G>0.38</G><B>0.42</B></Color3>',
-            '<Color3 name="OutdoorAmbient"><R>0.54</R><G>0.56</G><B>0.62</B></Color3>',
-            '<Color3 name="ColorShift_Top"><R>1.0</R><G>0.96</G><B>0.88</B></Color3>',
+            '<string name="TimeOfDay">16:45:00</string>',
+            '<float name="Brightness">2.6</float>',
+            '<Color3 name="Ambient"><R>0.42</R><G>0.38</G><B>0.36</B></Color3>',
+            '<Color3 name="OutdoorAmbient"><R>0.62</R><G>0.56</G><B>0.54</B></Color3>',
+            '<Color3 name="ColorShift_Top"><R>1.0</R><G>0.84</G><B>0.62</B></Color3>',
             '<bool name="GlobalShadows">true</bool>',
-            '<token name="Technology">3</token>',  # ShadowMap — crisp & fast on all devices
+            '<token name="Technology">3</token>',
         ],
     )
     lighting.add(
         XmlNode(
             "Atmosphere",
-            "CaliforniaSkyHaze",
+            "GoldenHourAtmosphere",
             [
-                '<float name="Density">0.24</float>',
-                '<float name="Offset">0.15</float>',
-                '<Color3 name="Color"><R>0.78</R><G>0.89</G><B>1.0</B></Color3>',
-                '<Color3 name="Decay"><R>0.68</R><G>0.78</G><B>0.92</B></Color3>',
-                '<float name="Glare">0.18</float>',
-                '<float name="Haze">1.1</float>',
+                '<float name="Density">0.27</float>',
+                '<float name="Offset">0.18</float>',
+                '<Color3 name="Color"><R>0.96</R><G>0.82</G><B>0.68</B></Color3>',
+                '<Color3 name="Decay"><R>0.58</R><G>0.54</G><B>0.72</B></Color3>',
+                '<float name="Glare">0.45</float>',
+                '<float name="Haze">1.55</float>',
             ],
         )
     )
+    lighting.add(XmlNode("SunRaysEffect", "VerdugoSunRays", ['<bool name="Enabled">true</bool>', '<float name="Intensity">0.14</float>', '<float name="Spread">0.65</float>']))
+    lighting.add(XmlNode("BloomEffect", "ArtifactBloom", ['<bool name="Enabled">true</bool>', '<float name="Intensity">0.48</float>', '<float name="Size">20</float>', '<float name="Threshold">1.18</float>']))
+    lighting.add(XmlNode("ColorCorrectionEffect", "MidCenturyGrade", ['<bool name="Enabled">true</bool>', '<float name="Brightness">0.02</float>', '<float name="Contrast">0.06</float>', '<float name="Saturation">0.09</float>', '<Color3 name="TintColor"><R>1.0</R><G>0.97</G><B>0.92</B></Color3>']))
 
     # ReplicatedStorage: GameConfig + Remotes
     rs = XmlNode("ReplicatedStorage", "ReplicatedStorage")
     rs.add(make_script_node("ModuleScript", "GameConfig", "ReplicatedStorage/GameConfig.lua"))
     remotes = rs.add(make_folder("Remotes"))
-    for rname in ["MineHit", "FireBlaster", "ShopAction", "SpawnVehicle", "BossAlert", "WorldEvent", "VehicleFire", "VisualFX"]:
+    for rname in ["MineHit", "FireBlaster", "ShopAction", "SpawnVehicle", "BossAlert", "WorldEvent", "VehicleFire", "VisualFX", "NPCDialogue"]:
         remotes.add(XmlNode("RemoteEvent", rname))
 
     # ServerScriptService
@@ -1025,6 +1064,7 @@ def build_place():
     sss.add(make_script_node("ModuleScript", "CombatBridge", "ServerScriptService/CombatBridge.lua"))
     sss.add(make_script_node("Script", "PlayerDataManager", "ServerScriptService/PlayerDataManager.server.lua"))
     sss.add(make_script_node("Script", "PlotManager", "ServerScriptService/PlotManager.server.lua"))
+    sss.add(make_script_node("Script", "NPCManager", "ServerScriptService/NPCManager.server.lua"))
     sss.add(make_script_node("Script", "ToolManager", "ServerScriptService/ToolManager.server.lua"))
     sss.add(make_script_node("Script", "MeteorManager", "ServerScriptService/MeteorManager.server.lua"))
     sss.add(make_script_node("Script", "SlimeBattleManager", "ServerScriptService/SlimeBattleManager.server.lua"))

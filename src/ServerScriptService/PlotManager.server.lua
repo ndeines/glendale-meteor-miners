@@ -153,19 +153,20 @@ local function rebuildPlotVisuals(slot)
 	local sellLv = profile.PlotSellLevel or 0
 	local droneLv = profile.PlotDroneLevel or 0
 	local rebirths = profile.Rebirths or 0
+	local trophies = profile.BossTrophies or 0
 
 	local model = Instance.new("Model")
 	model.Name = "RefineryPlot_" .. tostring(slot.Index)
 	model.Parent = plotsFolder
 	slot.Model = model
 
-	local accentColor = Color3.fromRGB(70, 205, 255)
+	local accentColor = Color3.fromRGB(36, 195, 188) -- Signature Googie V.S.A. Teal!
 	if dropLv >= 8 then
-		accentColor = Color3.fromRGB(255, 215, 65)
+		accentColor = Color3.fromRGB(250, 200, 65)
 	elseif dropLv >= 5 then
-		accentColor = Color3.fromRGB(210, 95, 255)
+		accentColor = Color3.fromRGB(235, 115, 255)
 	elseif dropLv >= 3 then
-		accentColor = Color3.fromRGB(85, 245, 145)
+		accentColor = Color3.fromRGB(70, 235, 165)
 	end
 
 	-- Owner Signpost at back-center of plot (facing HQ Plaza!)
@@ -174,47 +175,47 @@ local function rebuildPlotVisuals(slot)
 		"SignPost",
 		Vector3.new(1.1, 8.5, 1.1),
 		CFrame.new(signPos),
-		Color3.fromRGB(52, 60, 76),
+		Color3.fromRGB(198, 206, 218),
 		Enum.Material.Metal,
 		Enum.PartType.Block,
 		model,
 		true
 	)
-	local prefix = rebirths > 0 and ("[R" .. tostring(rebirths) .. "] ") or ""
+	local prefix = rebirths > 0 and ("[F" .. tostring(rebirths) .. "] ") or ""
 	local rate = PlayerState.GetPlotCashPerSec(player)
 	local sellMult = PlayerState.GetPlotSellMult(player)
 	local _, statsLbl = makeBillboard(
 		signPost,
 		Vector3.new(0, 6.2, 0),
-		UDim2.new(0, 225, 0, 56),
-		prefix .. player.Name .. "'s Refinery",
+		UDim2.new(0, 235, 0, 56),
+		prefix .. player.Name .. "'s V.S.A. Bay",
 		accentColor,
-		formatMoney(rate) .. "/sec  |  " .. string.format("%.2fx", sellMult) .. " HQ Sell",
-		Color3.fromRGB(160, 255, 185)
+		formatMoney(rate) .. "/sec  |  " .. string.format("%.2fx", sellMult) .. " Launch Sell",
+		Color3.fromRGB(175, 250, 215)
 	)
 	slot.StatsLabel = statsLbl
 
-	-- Central Refinery Extractor Tower
+	-- Central Mid-Century Brushed-Aluminum Atomic Spire!
 	slot.TowerPos = c - fwd * 1.8
 	makeAnchoredPart(
 		"RefineryPedestal",
-		Vector3.new(10, 1.4, 10),
+		Vector3.new(10.5, 1.4, 10.5),
 		CFrame.new(slot.TowerPos + Vector3.new(0, 0.7, 0)),
-		Color3.fromRGB(48, 56, 72),
+		Color3.fromRGB(218, 224, 232),
 		Enum.Material.Metal,
 		Enum.PartType.Block,
 		model,
 		true
 	)
 
-	local towerHeight = dropLv == 0 and 2.5 or (4.5 + dropLv * 1.45)
+	local towerHeight = dropLv == 0 and 2.5 or (4.8 + dropLv * 1.45)
 
 	if dropLv == 0 then
 		makeAnchoredPart(
 			"BlueprintCore",
-			Vector3.new(4.2, 0.6, 4.2),
+			Vector3.new(4.4, 0.6, 4.4),
 			CFrame.new(slot.TowerPos + Vector3.new(0, 1.7, 0)),
-			Color3.fromRGB(65, 195, 255),
+			Color3.fromRGB(36, 195, 188),
 			Enum.Material.Neon,
 			Enum.PartType.Block,
 			model,
@@ -223,9 +224,9 @@ local function rebuildPlotVisuals(slot)
 	else
 		makeAnchoredPart(
 			"ExtractorColumn",
-			Vector3.new(4.8, towerHeight, 4.8),
+			Vector3.new(4.6, towerHeight, 4.6),
 			CFrame.new(slot.TowerPos + Vector3.new(0, 1.4 + towerHeight * 0.5, 0)),
-			Color3.fromRGB(36, 44, 62),
+			Color3.fromRGB(216, 222, 230),
 			Enum.Material.Metal,
 			Enum.PartType.Block,
 			model,
@@ -234,7 +235,7 @@ local function rebuildPlotVisuals(slot)
 		local coreHeight = towerHeight * 0.78
 		local corePart = makeAnchoredPart(
 			"EnergyCore",
-			Vector3.new(2.6, coreHeight, 5.2),
+			Vector3.new(2.5, coreHeight, 5.0),
 			CFrame.new(slot.TowerPos + Vector3.new(0, 1.6 + coreHeight * 0.5, 0)),
 			accentColor,
 			Enum.Material.Neon,
@@ -248,11 +249,24 @@ local function rebuildPlotVisuals(slot)
 		light.Brightness = 1.5
 		light.Parent = corePart
 
+		-- Sleek retro atomic needle finial on Lv 4+ spires!
+		if dropLv >= 4 then
+			makeAnchoredPart(
+				"AtomicNeedle",
+				Vector3.new(0.8, 5.0, 0.8),
+				CFrame.new(slot.TowerPos + Vector3.new(0, 3.6 + towerHeight, 0)),
+				Color3.fromRGB(235, 240, 248),
+				Enum.Material.Metal,
+				Enum.PartType.Block,
+				model,
+				false
+			)
+		end
 		if dropLv >= 6 then
 			makeAnchoredPart(
 				"SpireCrown",
-				Vector3.new(4.2, 4.2, 4.2),
-				CFrame.new(slot.TowerPos + Vector3.new(0, 3.8 + towerHeight, 0)),
+				Vector3.new(4.0, 4.0, 4.0),
+				CFrame.new(slot.TowerPos + Vector3.new(0, 6.2 + towerHeight, 0)),
 				accentColor,
 				Enum.Material.Neon,
 				Enum.PartType.Ball,
@@ -262,16 +276,16 @@ local function rebuildPlotVisuals(slot)
 		end
 	end
 
-	-- Glowing golden Sell Multiplier rings (visible even if Dropper Lv 0!)
+	-- Glowing starburst-gold Sell Multiplier atomic rings (visible even if Dropper Lv 0!)
 	if sellLv > 0 then
 		local ringCount = math.min(4, math.ceil(sellLv / 2.5))
 		for r = 1, ringCount do
 			local ry = dropLv == 0 and (1.6 + r * 0.65) or (2.5 + r * (towerHeight / (ringCount + 1)))
 			makeAnchoredPart(
 				"SellRing_" .. tostring(r),
-				Vector3.new(6.8, 0.5, 6.8),
+				Vector3.new(7.0, 0.48, 7.0),
 				CFrame.new(slot.TowerPos + Vector3.new(0, ry, 0)),
-				Color3.fromRGB(255, 215, 70),
+				Color3.fromRGB(248, 195, 65),
 				Enum.Material.Neon,
 				Enum.PartType.Block,
 				model,
@@ -280,13 +294,29 @@ local function rebuildPlotVisuals(slot)
 		end
 	end
 
+	-- Permanent Golden Nibley Mission Patch Trophy Pedestal (earned by stabilizing the Seismic Core-Golem!)
+	if trophies > 0 then
+		local tPos = c - fwd * 8.5 + rgt * 11.5
+		makeAnchoredPart("TrophyBase", Vector3.new(3.6, 2.2, 3.6), CFrame.new(tPos + Vector3.new(0, 1.1, 0)), Color3.fromRGB(30, 44, 68), Enum.Material.Metal, Enum.PartType.Block, model, true)
+		local orb = makeAnchoredPart("TrophyStar", Vector3.new(2.5, 2.5, 2.5), CFrame.new(tPos + Vector3.new(0, 3.4, 0)), Color3.fromRGB(255, 205, 55), Enum.Material.Neon, Enum.PartType.Ball, model, false)
+		makeBillboard(
+			orb,
+			Vector3.new(0, 2.6, 0),
+			UDim2.new(0, 160, 0, 36),
+			"🏆 NIBLEY TROPHY x" .. tostring(trophies),
+			Color3.fromRGB(255, 215, 75),
+			"Core-Golem Stabilizer",
+			Color3.fromRGB(235, 245, 255)
+		)
+	end
+
 	-- Front Pads facing HQ Plaza (flush on concrete base!)
 	slot.VaultPos = c + fwd * 8.5 - rgt * 8.5 + Vector3.new(0, 0.2, 0)
 	local vaultPad = makeAnchoredPart(
 		"VaultPad",
 		Vector3.new(9.5, 0.4, 9.5),
 		CFrame.new(slot.VaultPos),
-		Color3.fromRGB(45, 225, 110),
+		Color3.fromRGB(48, 225, 145),
 		Enum.Material.Neon,
 		Enum.PartType.Block,
 		model,
@@ -296,8 +326,8 @@ local function rebuildPlotVisuals(slot)
 		vaultPad,
 		Vector3.new(0, 4.2, 0),
 		UDim2.new(0, 175, 0, 50),
-		"CASH VAULT",
-		Color3.fromRGB(95, 255, 145),
+		"V.S.A. VAULT",
+		Color3.fromRGB(95, 255, 175),
 		formatMoney(profile.PlotVaultCash or 0),
 		Color3.fromRGB(255, 255, 255)
 	)
@@ -308,7 +338,7 @@ local function rebuildPlotVisuals(slot)
 		"PlotUpgradePad",
 		Vector3.new(9.5, 0.4, 9.5),
 		CFrame.new(upgradePos),
-		Color3.fromRGB(55, 175, 255),
+		Color3.fromRGB(36, 190, 185),
 		Enum.Material.Neon,
 		Enum.PartType.Block,
 		model,
@@ -319,42 +349,43 @@ local function rebuildPlotVisuals(slot)
 		upgPad,
 		Vector3.new(0, 4.2, 0),
 		UDim2.new(0, 175, 0, 50),
-		"UPGRADE PLOT",
-		Color3.fromRGB(115, 225, 255),
+		"UPGRADE BAY",
+		Color3.fromRGB(115, 240, 235),
 		"Step to Open Menu",
 		Color3.fromRGB(235, 248, 255)
 	)
 
-	-- Lightweight Anchored Orbiting Drones (animated cleanly via 20Hz BulkMoveTo!)
+	-- Sleek Silver Sputnik-Style Orbiting Telemetry Drones!
 	if droneLv > 0 then
 		local dCfg = GameConfig.PlotDrones[droneLv]
 		local count = dCfg and dCfg.DroneCount or 1
-		local droneColor = droneLv >= 4 and Color3.fromRGB(255, 105, 240) or Color3.fromRGB(80, 235, 255)
+		local droneColor = droneLv >= 4 and Color3.fromRGB(248, 195, 65) or Color3.fromRGB(65, 235, 225)
 		local orbitY = 9.5 + math.min(12, dropLv * 1.1)
 		for i = 1, count do
 			local body = makeAnchoredPart(
 				"Drone_" .. tostring(i),
-				Vector3.new(2.2, 1.0, 2.2),
+				Vector3.new(2.1, 2.1, 2.1),
 				CFrame.new(slot.TowerPos + Vector3.new(0, orbitY, 0)),
-				Color3.fromRGB(240, 246, 255),
-				Enum.Material.SmoothPlastic,
-				Enum.PartType.Block,
+				Color3.fromRGB(218, 226, 236),
+				Enum.Material.Metal,
+				Enum.PartType.Ball,
 				model,
 				false
 			)
 			local glow = makeAnchoredPart(
 				"DroneCore_" .. tostring(i),
-				Vector3.new(1.3, 1.3, 1.3),
+				Vector3.new(3.2, 0.35, 3.2),
 				body.CFrame,
 				droneColor,
 				Enum.Material.Neon,
-				Enum.PartType.Ball,
+				Enum.PartType.Block,
 				model,
 				false
 			)
 			table.insert(slot.Drones, {
 				Body = body,
 				Glow = glow,
+				NormalColor = droneColor,
 				AngleOffset = (i - 1) * (math.pi * 2 / count),
 				Radius = 8.5,
 				BaseY = orbitY,
@@ -404,6 +435,7 @@ local function assignPlot(player)
 				player:GetAttributeChangedSignal("PlotSellLevel"):Connect(onPlotChange)
 				player:GetAttributeChangedSignal("PlotDroneLevel"):Connect(onPlotChange)
 				player:GetAttributeChangedSignal("Rebirths"):Connect(onPlotChange)
+				player:GetAttributeChangedSignal("BossTrophies"):Connect(onPlotChange)
 			end
 			return
 		end
@@ -424,7 +456,6 @@ local function releasePlot(player)
 	slot.StatsLabel = nil
 	playerSlotMap[player] = nil
 
-	-- Immediately assign freed slot to any 7th+ waiting player in the server!
 	for _, p in ipairs(Players:GetPlayers()) do
 		if p ~= player and p.Parent and not playerSlotMap[p] and PlayerState.Get(p) then
 			task.spawn(assignPlot, p)
@@ -441,11 +472,14 @@ for _, p in ipairs(Players:GetPlayers()) do
 	task.spawn(assignPlot, p)
 end
 
--- Batched 20Hz BulkMoveTo drone orbit animation (cuts replication overhead 3x!)
+-- Batched 20Hz BulkMoveTo Sputnik Drone orbiting (visibly reacts to Alien Signal Jammer & Clear-Sky Surge!)
 local orbitTime = 0
 local droneStepAccum = 0
 RunService.Heartbeat:Connect(function(dt)
-	orbitTime += dt * 1.4
+	local jammed = workspace:GetAttribute("AlienJammerActive") == true
+	local surge = workspace:GetAttribute("ClearSkyTelemetryActive") == true
+	local speedMult = jammed and 0.25 or (surge and 1.85 or 1.0)
+	orbitTime += dt * 1.4 * speedMult
 	droneStepAccum += dt
 	if droneStepAccum < 0.05 then return end
 	droneStepAccum = 0
@@ -459,7 +493,7 @@ RunService.Heartbeat:Connect(function(dt)
 			for _, d in ipairs(slot.Drones) do
 				if d.Body and d.Body.Parent then
 					local a = orbitTime + d.AngleOffset
-					local bob = math.sin(orbitTime * 2.2 + d.AngleOffset) * 0.7
+					local bob = math.sin(orbitTime * 2.2 + d.AngleOffset) * (jammed and 0.25 or 0.7)
 					local pos = Vector3.new(
 						cx + math.cos(a) * d.Radius,
 						d.BaseY + bob,
@@ -469,8 +503,9 @@ RunService.Heartbeat:Connect(function(dt)
 					table.insert(parts, d.Body)
 					table.insert(cframes, cf)
 					if d.Glow and d.Glow.Parent then
+						d.Glow.Color = jammed and Color3.fromRGB(255, 110, 45) or (surge and Color3.fromRGB(70, 255, 155) or d.NormalColor)
 						table.insert(parts, d.Glow)
-						table.insert(cframes, cf * CFrame.new(0, -0.5, 0))
+						table.insert(cframes, cf * CFrame.Angles(0, orbitTime * 2, 0))
 					end
 				end
 			end

@@ -17,23 +17,50 @@
     "Lighting": {
       "$className": "Lighting",
       "$properties": {
-        "TimeOfDay": "14:30:00",
-        "Brightness": 2.4,
+        "TimeOfDay": "16:45:00",
+        "Brightness": 2.6,
         "GlobalShadows": true,
         "Technology": "ShadowMap",
-        "Ambient": [0.38, 0.38, 0.42],
-        "OutdoorAmbient": [0.54, 0.56, 0.62],
-        "ColorShift_Top": [1.0, 0.96, 0.88]
+        "Ambient": [0.42, 0.38, 0.36],
+        "OutdoorAmbient": [0.62, 0.56, 0.54],
+        "ColorShift_Top": [1.0, 0.84, 0.62]
       },
-      "CaliforniaSkyHaze": {
+      "GoldenHourAtmosphere": {
         "$className": "Atmosphere",
         "$properties": {
-          "Density": 0.24,
-          "Offset": 0.15,
-          "Color": [0.78, 0.89, 1.0],
-          "Decay": [0.68, 0.78, 0.92],
-          "Glare": 0.18,
-          "Haze": 1.1
+          "Density": 0.27,
+          "Offset": 0.18,
+          "Color": [0.96, 0.82, 0.68],
+          "Decay": [0.58, 0.54, 0.72],
+          "Glare": 0.45,
+          "Haze": 1.55
+        }
+      },
+      "VerdugoSunRays": {
+        "$className": "SunRaysEffect",
+        "$properties": {
+          "Enabled": true,
+          "Intensity": 0.14,
+          "Spread": 0.65
+        }
+      },
+      "ArtifactBloom": {
+        "$className": "BloomEffect",
+        "$properties": {
+          "Enabled": true,
+          "Intensity": 0.48,
+          "Size": 20,
+          "Threshold": 1.18
+        }
+      },
+      "MidCenturyGrade": {
+        "$className": "ColorCorrectionEffect",
+        "$properties": {
+          "Enabled": true,
+          "Brightness": 0.02,
+          "Contrast": 0.06,
+          "Saturation": 0.09,
+          "TintColor": [1.0, 0.97, 0.92]
         }
       }
     },
@@ -49,7 +76,8 @@
         "BossAlert": { "$className": "RemoteEvent" },
         "WorldEvent": { "$className": "RemoteEvent" },
         "VehicleFire": { "$className": "RemoteEvent" },
-        "VisualFX": { "$className": "RemoteEvent" }
+        "VisualFX": { "$className": "RemoteEvent" },
+        "NPCDialogue": { "$className": "RemoteEvent" }
       }
     },
     "ServerScriptService": {
