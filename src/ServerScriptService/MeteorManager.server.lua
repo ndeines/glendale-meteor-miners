@@ -340,16 +340,55 @@ end
 -- Per-player tables (cleaned up on PlayerRemoving!)
 local lastDrillTime = {}
 local lastToughToast = {}
+local lastCopilotFullToast = {}
 local pieceCarry = {} -- Fractional accumulator so multi-hit & one-shot yields are 100% fair!
+local copilotCarry = {} -- Fractional Co-Pilot 50% Plow Share accumulator!
 
 Players.PlayerRemoving:Connect(function(player)
 	lastDrillTime[player] = nil
 	lastToughToast[player] = nil
+	lastCopilotFullToast[player] = nil
 	pieceCarry[player] = nil
+	copilotCarry[player] = nil
 end)
 
+-- Helper: award 50% Co-Pilot Plow Share to a valid passenger without affecting driver's 100% haul!
+local function awardCopilotShare(passengerPlr, driverExactPieces, pieceValue, fxPos, isShatter)
+	if not passengerPlr or passengerPlr.Parent ~= Players then return end
+	local pProfile = PlayerState.Get(passengerPlr)
+	if not pProfile then return end
+	local maxStorage = PlayerState.GetMaxStorage(passengerPlr)
+	if (pProfile.MeteorPieces or 0) >= maxStorage then
+		local now = os.clock()
+		if not lastCopilotFullToast[passengerPlr] or (now - lastCopilotFullToast[passengerPlr]) >= 4.0 then
+			lastCopilotFullToast[passengerPlr] = now
+			ShopAction:FireClient(passengerPlr, "Toast", "🎒 Co-Pilot Cargo Full! Swing by Brand Blvd Launch Bay to sell!")
+		end
+		return
+	end
+	local shareExact = driverExactPieces * 0.5
+	local carry = (copilotCarry[passengerPlr] or 0) + shareExact
+	local grant = math.floor(carry)
+	if isShatter and grant < 1 and carry >= 0.35 then
+		grant = 1
+		carry = math.max(0, carry - 1)
+	else
+		carry = carry - grant
+	end
+	copilotCarry[passengerPlr] = carry
+	if grant > 0 then
+		PlayerState.AddMeteorPieces(
+			passengerPlr,
+			grant,
+			pieceValue,
+			fxPos,
+			isShatter and "Co-Pilot Plow Share!" or ""
+		)
+	end
+end
+
 -- Damage a meteor (called ONLY by on-foot Drills or Vehicle Plows — never Blasters!)
-local function damageMeteor(meteorModel, player, damage, hitPos, yieldMult, isPlow)
+local function damageMeteor(meteorModel, player, damage, hitPos, yieldMult, isPlow, passengerPlr)
 	if not meteorModel or not meteorModel.Parent or meteorModel.Parent ~= meteorsFolder then return false end
 	if meteorModel:GetAttribute("Broken") then return false end
 
@@ -446,6 +485,9 @@ local function damageMeteor(meteorModel, player, damage, hitPos, yieldMult, isPl
 			PlayerState.AddMeteorPieces(player, totalFinalPieces, pieceValue, pos, label)
 			PlayerState.RecordMeteor(player)
 		end
+		if isPlow and passengerPlr and passengerPlr ~= player then
+			awardCopilotShare(passengerPlr, exactPieces + shatterExact, pieceValue, pos, true)
+		end
 
 		fireNearbyFX(pos, 260, "MeteorBurst", {
 			Position = pos,
@@ -459,6 +501,9 @@ local function damageMeteor(meteorModel, player, damage, hitPos, yieldMult, isPl
 	else
 		if player and earnedPieces > 0 then
 			PlayerState.AddMeteorPieces(player, earnedPieces, pieceValue, fxPos, "")
+		end
+		if isPlow and passengerPlr and passengerPlr ~= player then
+			awardCopilotShare(passengerPlr, exactPieces, pieceValue, fxPos, false)
 		end
 	end
 	return true

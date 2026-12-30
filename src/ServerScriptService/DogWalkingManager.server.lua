@@ -82,6 +82,8 @@ local function appendDogPose(parts, cframes, d, elapsed, isMoving)
 	table.insert(parts, d.EarL);   table.insert(cframes, cf * CFrame.new(-0.72, 1.05, -1.35) * CFrame.Angles(0, 0, math.rad(16)))
 	table.insert(parts, d.EarR);   table.insert(cframes, cf * CFrame.new( 0.72, 1.05, -1.35) * CFrame.Angles(0, 0, math.rad(-16)))
 	table.insert(parts, d.Collar); table.insert(cframes, cf * CFrame.new(0, 0.35, -1.1))
+	table.insert(parts, d.Helmet); table.insert(cframes, cf * CFrame.new(0, 0.88, -1.68))
+	table.insert(parts, d.HelmetRing); table.insert(cframes, cf * CFrame.new(0, 0.24, -1.66) * CFrame.Angles(0, 0, math.rad(90)))
 	table.insert(parts, d.Tail);   table.insert(cframes, cf * CFrame.new(0, 0.55, 1.55) * CFrame.Angles(math.rad(32), wag, 0))
 	for i, lp in ipairs(LEG_POSITIONS) do
 		table.insert(parts, d.Legs[i])
@@ -238,6 +240,14 @@ for _, spec in ipairs(DOG_SPECS) do
 	local earL = makeDogPart(model, "EarL", Vector3.new(0.32, 0.75, 0.5), spec.Ear)
 	local earR = makeDogPart(model, "EarR", Vector3.new(0.32, 0.75, 0.5), spec.Ear)
 	local collar = makeDogPart(model, "Collar", Vector3.new(1.52, 0.35, 0.42), spec.Collar, Enum.Material.Neon)
+	local helmet = makeDogPart(model, "Helmet", Vector3.new(2.72, 2.72, 2.72), Color3.fromRGB(210, 242, 255), Enum.Material.SmoothPlastic)
+	helmet.Shape = Enum.PartType.Ball
+	helmet.Transparency = 0.72
+	helmet.Reflectance = 0.25
+	helmet.CastShadow = false
+	local helmetRing = makeDogPart(model, "HelmetRing", Vector3.new(0.26, 2.28, 2.28), Color3.fromRGB(245, 198, 72), Enum.Material.Metal)
+	helmetRing.Shape = Enum.PartType.Cylinder
+	helmetRing.CastShadow = false
 	local tail = makeDogPart(model, "Tail", Vector3.new(0.32, 0.32, 1.1), spec.Ear)
 
 	local legs = {}
@@ -288,6 +298,8 @@ for _, spec in ipairs(DOG_SPECS) do
 		EarR = earR,
 		Collar = collar,
 		CollarAtt = collarAtt,
+		Helmet = helmet,
+		HelmetRing = helmetRing,
 		Tail = tail,
 		Legs = legs,
 		Prompt = prompt,

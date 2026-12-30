@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Lighting = game:GetService("Lighting")
 local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
 local Debris = game:GetService("Debris")
 
 local player = Players.LocalPlayer
@@ -255,7 +256,7 @@ corner(eventBarFill, 6)
 local rightPanel = Instance.new("Frame")
 rightPanel.Name = "RightStatusPanel"
 rightPanel.AnchorPoint = Vector2.new(1, 0)
-rightPanel.Size = UDim2.new(0, 256, 0, 396)
+rightPanel.Size = UDim2.new(0, 256, 0, 406)
 rightPanel.Position = UDim2.new(1, -14, 0, 152)
 rightPanel.BackgroundTransparency = 1
 rightPanel.ZIndex = 2
@@ -482,7 +483,7 @@ end
 
 local audioCard = Instance.new("Frame")
 audioCard.Name = "VSAAudioCard"
-audioCard.Size = UDim2.new(1, 0, 0, 34)
+audioCard.Size = UDim2.new(1, 0, 0, 40)
 audioCard.BackgroundColor3 = Color3.fromRGB(16, 24, 38)
 audioCard.BackgroundTransparency = 0.04
 audioCard.Parent = rightPanel
@@ -501,9 +502,12 @@ musicToggleBtn.BackgroundColor3 = Color3.fromRGB(26, 48, 72)
 musicToggleBtn.Text = "🎵 Music: ON"
 musicToggleBtn.TextColor3 = Color3.fromRGB(130, 238, 255)
 musicToggleBtn.Font = Enum.Font.GothamBold
-musicToggleBtn.TextSize = 11
+musicToggleBtn.TextScaled = true
 musicToggleBtn.Parent = audioCard
 corner(musicToggleBtn, 7)
+local musicBtnCap = Instance.new("UITextSizeConstraint")
+musicBtnCap.MaxTextSize = 12
+musicBtnCap.Parent = musicToggleBtn
 
 local sfxToggleBtn = Instance.new("TextButton")
 sfxToggleBtn.Name = "SfxToggleBtn"
@@ -513,9 +517,12 @@ sfxToggleBtn.BackgroundColor3 = Color3.fromRGB(26, 56, 48)
 sfxToggleBtn.Text = "🔊 SFX: ON"
 sfxToggleBtn.TextColor3 = Color3.fromRGB(130, 255, 170)
 sfxToggleBtn.Font = Enum.Font.GothamBold
-sfxToggleBtn.TextSize = 11
+sfxToggleBtn.TextScaled = true
 sfxToggleBtn.Parent = audioCard
 corner(sfxToggleBtn, 7)
+local sfxBtnCap = Instance.new("UITextSizeConstraint")
+sfxBtnCap.MaxTextSize = 12
+sfxBtnCap.Parent = sfxToggleBtn
 
 musicToggleBtn.MouseButton1Click:Connect(function()
 	musicModeIdx = (musicModeIdx % #musicModes) + 1
@@ -611,7 +618,7 @@ local function makeVisualButton(iconKind, titleText, subText, accentColor, callb
 	sLbl.Parent = btn
 
 	btn.MouseButton1Click:Connect(function()
-		fireAudioCue(iconKind == "HQ" and "TeleportHQ" or "UIClick")
+		fireAudioCue(string.lower(tostring(iconKind)) == "hq" and "TeleportHQ" or "UIClick")
 		callback()
 	end)
 	return btn
@@ -774,14 +781,15 @@ local function updateResponsiveLayout()
 	local hudScale = math.clamp(math.min(1, w / 1060, h / 560), 0.56, 1)
 	rightScale.Scale = hudScale
 	dockScale.Scale = hudScale
-	topScale.Scale = math.clamp(math.min(1, (w - 340 * hudScale) / 470, h / 540), 0.52, 1)
 
-	if w < 850 or h < 480 then
-		-- Compact phone/small tablet layout: keep rightPanel above mobile Jump button & actionDock above thumbstick!
+	if w < 850 or h < 600 then
+		-- Compact phone/widescreen Android tablet layout: keep rightPanel cleanly above Jump button & top banners clear of rightPanel!
+		topScale.Scale = math.clamp(math.min(1, (w - 536 * hudScale) / 470, h / 540), 0.44, 1)
 		rightPanel.Position = UDim2.new(1, -8, 0, 6)
 		actionDock.Position = UDim2.new(0, 8, 0.34, 0)
 		commsCard.Position = UDim2.new(0.5, 0, 1, -108)
 	else
+		topScale.Scale = math.clamp(math.min(1, (w - 340 * hudScale) / 470, h / 540), 0.52, 1)
 		rightPanel.Position = UDim2.new(1, -14, 0, 158)
 		actionDock.Position = UDim2.new(0, 14, 0.5, 0)
 		commsCard.Position = UDim2.new(0.5, 0, 1, -158)
@@ -1166,6 +1174,7 @@ local function rebuildShopList()
 			end
 			if os.clock() < rebirthConfirmUntil then
 				rebirthConfirmUntil = 0
+				shopModal.Visible = false
 				ShopAction:FireServer("PerformRebirth")
 			else
 				rebirthConfirmUntil = os.clock() + 5.0
@@ -1975,7 +1984,279 @@ VisualFX.OnClientEvent:Connect(function(kind, data)
 			showToast("💵 +$" .. formatNum(data.Amount) .. " — " .. data.Reason)
 		end
 		spawnFloatingText(data.Position, "+$" .. formatNum(data.Amount), Color3.fromRGB(110, 255, 135))
+
+	elseif kind == "RocketLaunch" and type(data) == "table" then
+		-- GMM-03: Live Apollo-Glendale Rocket Blast-Off Spectacle (all players watch from Brand Blvd HQ!)
+		local padPos = typeof(data.Position) == "Vector3" and data.Position or Vector3.new(0, 0.5, 40)
+		local launcher = tostring(data.LauncherName or "V.S.A. Crew")
+		local rank = tonumber(data.FlightRank) or 1
+		showToast("🚀 3... 2... 1... " .. launcher .. " LAUNCHED APOLLO-GLENDALE FLIGHT #" .. tostring(rank) .. "!")
+
+		-- Cap simultaneous client rockets cleanly (offset slightly if 2 players launch at the exact same second!)
+		local existingRockets = 0
+		for _, ch in ipairs(workspace:GetChildren()) do
+			if ch.Name == "ApolloGlendaleRocketFX" then
+				existingRockets += 1
+			end
+		end
+		if existingRockets >= 2 then return end
+		local padOffset = existingRockets == 1 and Vector3.new(14, 0, 0) or Vector3.zero
+		local baseOrigin = padPos + padOffset
+
+		local rocket = Instance.new("Model")
+		rocket.Name = "ApolloGlendaleRocketFX"
+
+		local function makeRocketPart(name, size, color, mat, shape, cf)
+			local p = Instance.new("Part")
+			p.Name = name
+			p.Size = size
+			p.Color = color
+			p.Material = mat or Enum.Material.SmoothPlastic
+			if shape then p.Shape = shape end
+			p.Anchored = true
+			p.CanCollide = false
+			p.CastShadow = false
+			p.TopSurface = Enum.SurfaceType.Smooth
+			p.BottomSurface = Enum.SurfaceType.Smooth
+			p.CFrame = cf
+			p.Parent = rocket
+			return p
+		end
+
+		local rootCF = CFrame.new(baseOrigin)
+		-- Unrotated world-aligned PivotRoot so jitter is horizontal and liftoff shoots straight +Y with clean axial spin!
+		local pivotRoot = makeRocketPart("PivotRoot", Vector3.new(1, 1, 1), Color3.fromRGB(255, 255, 255), Enum.Material.SmoothPlastic, nil, rootCF)
+		pivotRoot.Transparency = 1
+		makeRocketPart("Fuselage", Vector3.new(24, 7.2, 7.2), Color3.fromRGB(240, 244, 248), Enum.Material.Metal, Enum.PartType.Cylinder, rootCF * CFrame.new(0, 15, 0) * CFrame.Angles(0, 0, math.rad(90)))
+		makeRocketPart("TealStripe", Vector3.new(4.0, 7.6, 7.6), Color3.fromRGB(36, 188, 178), Enum.Material.SmoothPlastic, Enum.PartType.Cylinder, rootCF * CFrame.new(0, 18.5, 0) * CFrame.Angles(0, 0, math.rad(90)))
+		makeRocketPart("GoldStripe", Vector3.new(2.0, 7.5, 7.5), Color3.fromRGB(248, 195, 65), Enum.Material.Metal, Enum.PartType.Cylinder, rootCF * CFrame.new(0, 9.5, 0) * CFrame.Angles(0, 0, math.rad(90)))
+		makeRocketPart("NoseCone", Vector3.new(7.0, 7.6, 7.0), Color3.fromRGB(235, 76, 56), Enum.Material.SmoothPlastic, Enum.PartType.Ball, rootCF * CFrame.new(0, 27.5, 0))
+		makeRocketPart("NoseSpire", Vector3.new(6.0, 1.4, 1.4), Color3.fromRGB(248, 200, 70), Enum.Material.Metal, Enum.PartType.Cylinder, rootCF * CFrame.new(0, 32.5, 0) * CFrame.Angles(0, 0, math.rad(90)))
+		for finIdx = 0, 2 do
+			local ang = math.rad(finIdx * 120)
+			makeRocketPart(
+				"Fin_" .. tostring(finIdx + 1),
+				Vector3.new(1.0, 8.5, 4.8),
+				Color3.fromRGB(36, 152, 156),
+				Enum.Material.SmoothPlastic,
+				nil,
+				rootCF * CFrame.Angles(0, ang, 0) * CFrame.new(0, 6.2, 4.4)
+			)
+		end
+		local nozzle = makeRocketPart("EngineNozzle", Vector3.new(3.2, 5.4, 5.4), Color3.fromRGB(255, 165, 40), Enum.Material.Neon, Enum.PartType.Cylinder, rootCF * CFrame.new(0, 2.2, 0) * CFrame.Angles(0, 0, math.rad(90)))
+
+		local flame = Instance.new("ParticleEmitter")
+		flame.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 245, 160)),
+			ColorSequenceKeypoint.new(0.45, Color3.fromRGB(255, 135, 35)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(220, 225, 235)),
+		})
+		flame.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 4.2), NumberSequenceKeypoint.new(0.6, 6.5), NumberSequenceKeypoint.new(1, 1.0) })
+		flame.Speed = NumberRange.new(28, 52)
+		flame.Lifetime = NumberRange.new(0.45, 0.9)
+		flame.EmissionDirection = Enum.NormalId.Left -- Cylinder local -X points straight down when rotated +90 on Z!
+		flame.SpreadAngle = Vector2.new(20, 20)
+		flame.Rate = 75
+		flame.Parent = nozzle
+
+		rocket.PrimaryPart = pivotRoot
+		rocket.Parent = workspace
+
+		-- Smooth vertical liftoff & axial spin!
+		local startPivot = rootCF
+		local t0 = os.clock()
+		local conn
+		conn = RunService.Heartbeat:Connect(function()
+			if not rocket.Parent then
+				if conn then conn:Disconnect() end
+				return
+			end
+			local elapsed = os.clock() - t0
+			if elapsed >= 5.0 then
+				if conn then conn:Disconnect() end
+				rocket:Destroy()
+				return
+			end
+			if elapsed < 1.1 then
+				-- Gentle horizontal engine ignition vibration on pad before liftoff!
+				local jitter = math.sin(elapsed * 55) * 0.22
+				rocket:PivotTo(startPivot * CFrame.new(jitter, 0, 0))
+			else
+				local u = math.clamp((elapsed - 1.1) / 3.9, 0, 1)
+				local riseY = 440 * (u ^ 2.5)
+				local spin = u * math.rad(140)
+				rocket:PivotTo(startPivot * CFrame.new(0, riseY, 0) * CFrame.Angles(0, spin, 0))
+			end
+		end)
+		Debris:AddItem(rocket, 5.5)
 	end
+end)
+
+-- =====================================================================
+-- GMM-02: SMART OBJECTIVE GUIDING ARROW (Zero-Churn Local 3D Pointer!)
+-- Automatically points to: Full Cargo -> Boss -> Alien UFO -> Rookie First Star-Ore!
+-- Auto-hides within 35 studs or when no priority objective is active!
+-- =====================================================================
+local arrowModel = Instance.new("Model")
+arrowModel.Name = "VSAGuidingArrow"
+
+local function makeArrowBar(name, size)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = size
+	p.Material = Enum.Material.Neon
+	p.Color = Color3.fromRGB(75, 250, 145)
+	p.Anchored = true
+	p.CanCollide = false
+	p.CastShadow = false
+	p.Transparency = 1
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = arrowModel
+	return p
+end
+
+local arrowShaft = makeArrowBar("Shaft", Vector3.new(0.55, 0.28, 3.0))
+local arrowWingL = makeArrowBar("WingL", Vector3.new(0.50, 0.28, 1.85))
+local arrowWingR = makeArrowBar("WingR", Vector3.new(0.50, 0.28, 1.85))
+
+local arrowBB = Instance.new("BillboardGui")
+arrowBB.Name = "ArrowLabel"
+arrowBB.Size = UDim2.new(0, 224, 0, 32)
+arrowBB.StudsOffset = Vector3.new(0, 1.6, 0)
+arrowBB.AlwaysOnTop = true
+arrowBB.Enabled = false
+arrowBB.Parent = arrowShaft
+
+local arrowTxt = Instance.new("TextLabel")
+arrowTxt.Size = UDim2.new(1, 0, 1, 0)
+arrowTxt.BackgroundColor3 = Color3.fromRGB(16, 24, 38)
+arrowTxt.BackgroundTransparency = 0.22
+arrowTxt.Text = ""
+arrowTxt.TextColor3 = Color3.fromRGB(120, 255, 165)
+arrowTxt.Font = Enum.Font.GothamBlack
+arrowTxt.TextScaled = true
+arrowTxt.Parent = arrowBB
+corner(arrowTxt, 6)
+local arrowTxtCap = Instance.new("UITextSizeConstraint")
+arrowTxtCap.MaxTextSize = 14
+arrowTxtCap.Parent = arrowTxt
+
+arrowModel.PrimaryPart = arrowShaft
+arrowModel.Parent = camera or workspace
+
+local cachedTargetPos = nil
+local cachedTargetLabel = ""
+local cachedTargetColor = Color3.fromRGB(75, 250, 145)
+local lastArrowSearch = 0
+local LAUNCH_BAY_SELL_POS = Vector3.new(64, 4, 22)
+
+local function resolvePriorityObjective(hrpPos)
+	local pieces = player:GetAttribute("MeteorPieces") or 0
+	local maxStorage = player:GetAttribute("MaxStorage") or 10
+	if maxStorage > 0 and pieces >= maxStorage then
+		return LAUNCH_BAY_SELL_POS, "💰 SELL AT LAUNCH BAY", Color3.fromRGB(75, 250, 145)
+	end
+
+	-- Priority 2: Active Seismic Core-Golem Boss at Nibley Park
+	local monsters = workspace:FindFirstChild("SpaceMonsters")
+	if monsters then
+		for _, m in ipairs(monsters:GetChildren()) do
+			if m:GetAttribute("IsBoss") == true and m.PrimaryPart then
+				return m.PrimaryPart.Position, "💀 SEISMIC CORE-GOLEM", Color3.fromRGB(255, 175, 50)
+			end
+		end
+	end
+
+	-- Priority 3: Active Alien Signal Jammer UFO
+	local ufo = workspace:FindFirstChild("AlienMothershipUFO")
+	if ufo then
+		local ufoPos = ufo:IsA("Model") and ufo:GetPivot().Position or (ufo:IsA("BasePart") and ufo.Position)
+		if ufoPos then
+			return Vector3.new(ufoPos.X, hrpPos.Y, ufoPos.Z), "🛸 ALIEN SIGNAL JAMMER", Color3.fromRGB(65, 245, 225)
+		end
+	end
+
+	-- Priority 4: Rookie Onboarding (reads live leaderstats so veterans never see stuck rookie arrow!)
+	local ls = player:FindFirstChild("leaderstats")
+	local starOreVal = ls and ls:FindFirstChild("StarOre")
+	local cashVal = ls and ls:FindFirstChild("Cash")
+	local totalMeteors = starOreVal and starOreVal.Value or 0
+	local cash = cashVal and cashVal.Value or 0
+	local rebirths = player:GetAttribute("Rebirths") or 0
+	if rebirths == 0 and totalMeteors < 3 and cash < 250 then
+		local meteors = workspace:FindFirstChild("Meteors")
+		if meteors then
+			local bestPos, bestDist = nil, 9999
+			for _, m in ipairs(meteors:GetChildren()) do
+				if (m:GetAttribute("Tier") or 1) <= 2 and m.PrimaryPart then
+					local d = (m.PrimaryPart.Position - hrpPos).Magnitude
+					if d < bestDist then
+						bestDist = d
+						bestPos = m.PrimaryPart.Position
+					end
+				end
+			end
+			if bestPos then
+				return bestPos, "☄ MINE STAR-ORE", Color3.fromRGB(85, 225, 255)
+			end
+		end
+	end
+
+	return nil, "", cachedTargetColor
+end
+
+local function setArrowVisible(vis)
+	local t = vis and 0.12 or 1
+	if arrowShaft.Transparency ~= t then
+		arrowShaft.Transparency = t
+		arrowWingL.Transparency = t
+		arrowWingR.Transparency = t
+		arrowBB.Enabled = vis
+	end
+end
+
+RunService.Heartbeat:Connect(function()
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	if not hrp then
+		setArrowVisible(false)
+		return
+	end
+
+	local now = os.clock()
+	if (now - lastArrowSearch) >= 0.25 then
+		lastArrowSearch = now
+		cachedTargetPos, cachedTargetLabel, cachedTargetColor = resolvePriorityObjective(hrp.Position)
+	end
+
+	if not cachedTargetPos then
+		setArrowVisible(false)
+		return
+	end
+
+	local flatDelta = Vector3.new(cachedTargetPos.X - hrp.Position.X, 0, cachedTargetPos.Z - hrp.Position.Z)
+	local flatDist = flatDelta.Magnitude
+	if flatDist <= 35 then
+		setArrowVisible(false)
+		return
+	end
+
+	local dir = flatDelta / flatDist
+	local bob = math.sin(now * 5.2) * 0.35
+	local origin = hrp.Position + Vector3.new(0, 6.2 + bob, 0) + dir * 4.5
+	local cf = CFrame.lookAt(origin, origin + dir)
+
+	arrowShaft.Color = cachedTargetColor
+	arrowWingL.Color = cachedTargetColor
+	arrowWingR.Color = cachedTargetColor
+	arrowTxt.TextColor3 = cachedTargetColor
+	arrowTxt.Text = cachedTargetLabel .. " (" .. tostring(math.floor(flatDist)) .. "m)"
+
+	arrowShaft.CFrame = cf
+	arrowWingL.CFrame = cf * CFrame.new(-0.62, 0, -1.15) * CFrame.Angles(0, math.rad(-42), 0)
+	arrowWingR.CFrame = cf * CFrame.new( 0.62, 0, -1.15) * CFrame.Angles(0, math.rad( 42), 0)
+	setArrowVisible(true)
 end)
 
 -- Request active World Event & Boss state now that all client listeners are connected!

@@ -431,11 +431,8 @@ VisualFX.OnClientEvent:Connect(function(kind, payload)
 				playArpeggio2D({ N.D5, N.Fs5, N.A5 }, 0.07, 0.42, "TelemetryPing", "CashRegister", uiBus)
 			end
 		elseif tag == "Rebirth" then
-			duckMusic(0.35, 3.6)
-			play2D(getSoundId("Whoosh", "RocketLaunch"), 0.48, 0.65, sfxBus, 0, 2.2)
-			task.delay(0.35, function()
-				playArpeggio2D({ N.C5, N.E5, N.G5, N.A5, N.C6 }, 0.11, 0.54, "TelemetryPing", nil, uiBus)
-			end)
+			-- Handled cleanly once for everyone (including launcher) by kind == "RocketLaunch"!
+			return
 		elseif tag == "BossDefeat" then
 			duckMusic(0.45, 3.0)
 			play3D(payload.Position, getSoundId("HeavyBoom"), 0.48, 0.78, 25, 380, 1.2)
@@ -495,6 +492,13 @@ VisualFX.OnClientEvent:Connect(function(kind, payload)
 		if tag == "MeteorLand" and canPlayCategory("MeteorLand") then
 			play3D(payload.Position, getSoundId("ImpactThud"), 0.28, 0.86 + randJitter(0.06), 16, 150, 0.32)
 		end
+
+	elseif kind == "RocketLaunch" then
+		duckMusic(0.35, 4.2)
+		play2D(getSoundId("Whoosh", "RocketLaunch"), 0.50, 0.62, sfxBus, 0, 2.6)
+		task.delay(0.45, function()
+			playArpeggio2D({ N.C5, N.E5, N.G5, N.A5, N.C6 }, 0.11, 0.52, "TelemetryPing", nil, uiBus)
+		end)
 	end
 end)
 
@@ -508,31 +512,34 @@ BossAlert.OnClientEvent:Connect(function(action, data)
 		task.delay(0.14, function()
 			playArpeggio2D({ N.G5, N.Fs5, N.D5 }, 0.11, 0.38, "TelemetryPing", nil, uiBus)
 		end)
-	elseif action == "Defeated" then
-		bossIsActive = false
-		updateMusicCrossfade()
-	elseif action == "Retreated" then
+	elseif action == "Defeated" or action == "Retreated" then
 		bossIsActive = false
 		updateMusicCrossfade()
 	end
 end)
 
 -- C. World Events (Star-Ore Shower Celesta Cascade & Alien Signal Jammer Retro Warble)
-WorldEvent.OnClientEvent:Connect(function(kind, payload)
-	if kind == "MeteorShower" then
-		eventIsAction = false
-		updateMusicCrossfade()
-		duckMusic(0.55, 2.0)
-		playArpeggio2D({ N.C5, N.D5, N.Fs5, N.G5, N.C6 }, 0.085, 0.42, "TelemetryPing", nil, uiBus)
-	elseif kind == "AlienJammer" then
-		eventIsAction = true
-		updateMusicCrossfade()
-		duckMusic(0.45, 2.2)
-		playArpeggio2D({ N.Fs5, N.D5, N.Fs5, N.C5 }, 0.11, 0.38, "TelemetryPing", nil, uiBus)
-	elseif kind == "Ended" then
+WorldEvent.OnClientEvent:Connect(function(kind, data)
+	if kind == "Start" and type(data) == "table" then
+		if data.Type == "AlienInvasion" then
+			eventIsAction = true
+			updateMusicCrossfade()
+			duckMusic(0.45, 2.2)
+			playArpeggio2D({ N.Fs5, N.D5, N.Fs5, N.C5 }, 0.11, 0.38, "TelemetryPing", nil, uiBus)
+		else
+			eventIsAction = false
+			updateMusicCrossfade()
+			duckMusic(0.55, 2.0)
+			playArpeggio2D({ N.C5, N.D5, N.Fs5, N.G5, N.C6 }, 0.085, 0.42, "TelemetryPing", nil, uiBus)
+		end
+	elseif kind == "End" then
 		eventIsAction = false
 		updateMusicCrossfade()
 		playArpeggio2D({ N.C5, N.E5, N.G5 }, 0.09, 0.34, "TelemetryPing", nil, uiBus)
+	elseif kind == "BuffAlert" then
+		if type(data) ~= "table" or data.Kind ~= "ZeroGQuake" then
+			playArpeggio2D({ N.D5, N.G5, N.C6 }, 0.08, 0.34, "TelemetryPing", nil, uiBus)
+		end
 	end
 end)
 

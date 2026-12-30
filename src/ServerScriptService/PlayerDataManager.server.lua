@@ -335,7 +335,17 @@ ShopAction.OnServerEvent:Connect(function(player, action, itemId)
 				Sfx = "Rebirth",
 			})
 		end
-		ShopAction:FireClient(player, "Toast", msg)
+		-- Broadcast the Apollo-Glendale Rocket Blast-Off Spectacle to ALL players on Brand Blvd HQ!
+		VisualFX:FireAllClients("RocketLaunch", {
+			LauncherName = player.Name,
+			FlightRank = profile.Rebirths,
+			Position = Vector3.new(0, 0.5, 40),
+		})
+		task.delay(4.2, function()
+			if player and player.Parent == Players then
+				ShopAction:FireClient(player, "Toast", msg)
+			end
+		end)
 
 	elseif action == "ReturnDogs" then
 		player:SetAttribute("RequestReturnDogs", os.clock())

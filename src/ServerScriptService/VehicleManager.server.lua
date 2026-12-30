@@ -619,10 +619,23 @@ RunService.Heartbeat:Connect(function(dt)
 				local mineDamage = vModel:GetAttribute("MineDamage") or 40
 				local yieldMult = vModel:GetAttribute("YieldMult") or 1.2
 
+				-- Co-Op Co-Pilot Share: detect valid passenger seated in PassengerSeat within 30 studs!
+				local passengerPlr = nil
+				local pSeat = vModel:FindFirstChild("PassengerSeat")
+				if pSeat and pSeat.Occupant then
+					local pCandidate = Players:GetPlayerFromCharacter(pSeat.Occupant.Parent)
+					if pCandidate and pCandidate ~= driverPlr and pCandidate.Parent == Players then
+						local pHrp = pCandidate.Character and pCandidate.Character:FindFirstChild("HumanoidRootPart")
+						if pHrp and (pHrp.Position - chassis.Position).Magnitude <= 30 then
+							passengerPlr = pCandidate
+						end
+					end
+				end
+
 				for _, m in ipairs(meteorsFolder:GetChildren()) do
 					local core = m.PrimaryPart
 					if core and (core.Position - plow.Position).Magnitude <= (mineRadius + core.Size.X * 0.5) then
-						CombatBridge.DamageMeteor(m, driverPlr, mineDamage, core.Position, yieldMult, true)
+						CombatBridge.DamageMeteor(m, driverPlr, mineDamage, core.Position, yieldMult, true, passengerPlr)
 					end
 				end
 			end

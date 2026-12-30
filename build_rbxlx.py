@@ -1877,6 +1877,7 @@ def build_place():
     sss.add(make_script_node("Script", "VehicleManager", "ServerScriptService/VehicleManager.server.lua"))
     sss.add(make_script_node("Script", "DogWalkingManager", "ServerScriptService/DogWalkingManager.server.lua"))
     sss.add(make_script_node("Script", "WorldEventManager", "ServerScriptService/WorldEventManager.server.lua"))
+    sss.add(make_script_node("Script", "SummitLandmarkManager", "ServerScriptService/SummitLandmarkManager.server.lua"))
 
     # StarterPlayer -> StarterPlayerScripts
     sp = XmlNode("StarterPlayer", "StarterPlayer")
