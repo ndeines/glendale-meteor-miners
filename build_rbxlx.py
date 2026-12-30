@@ -1754,6 +1754,57 @@ def build_glendale_map(workspace_node):
     ]:
         make_shade_tree(trees, tx, 0.0, tz, scale=sc)
 
+    # 9. V.S.A. ASTRO-PUP K-9 PATROL TREAT HYDRANTS (AP-03: 5 stations x 3 shadow-free parts = +15 parts!)
+    hydrants = gmap.add(make_folder("K9PatrolHydrants"))
+    hydrant_spots = [
+        ("Hydrant_HQ",          52,   64),
+        ("Hydrant_Keppel",    -416,   95),
+        ("Hydrant_Nibley",     414,  -28),
+        ("Hydrant_Rossmoyne",  250,  -58),
+        ("Hydrant_MidRidge",   158, -444),
+    ]
+    for hname, hx, hz in hydrant_spots:
+        hy = verdugo_ground_y(hz)
+        # Sleek mid-century teal cylinder body + gold space dome cap + glowing treat ring
+        hydrants.add(
+            make_part(
+                f"{hname}_Body",
+                (hx, hy + 2.2, hz),
+                (4.4, 2.1, 2.1),
+                (36, 178, 172),
+                material="Metal",
+                shape="Cylinder",
+                rot=(0, 0, 90),
+                can_collide=False,
+                cast_shadow=False,
+            )
+        )
+        hydrants.add(
+            make_part(
+                f"{hname}_Cap",
+                (hx, hy + 4.3, hz),
+                (2.2, 2.2, 2.2),
+                (248, 198, 68),
+                material="Metal",
+                shape="Ball",
+                can_collide=False,
+                cast_shadow=False,
+            )
+        )
+        hydrants.add(
+            make_part(
+                f"{hname}_GlowRing",
+                (hx, hy + 0.3, hz),
+                (0.25, 6.2, 6.2),
+                (95, 245, 195),
+                material="Neon",
+                shape="Cylinder",
+                rot=(0, 0, 90),
+                can_collide=False,
+                cast_shadow=False,
+            )
+        )
+
 
 def read_script(rel_path):
     full = os.path.join(SRC_DIR, rel_path)
@@ -1860,6 +1911,7 @@ def build_place():
     rs = XmlNode("ReplicatedStorage", "ReplicatedStorage")
     rs.add(make_script_node("ModuleScript", "GameConfig", "ReplicatedStorage/GameConfig.lua"))
     rs.add(make_script_node("ModuleScript", "SoundConfig", "ReplicatedStorage/SoundConfig.lua"))
+    rs.add(make_script_node("ModuleScript", "HangarPreviewBuilder", "ReplicatedStorage/HangarPreviewBuilder.lua"))
     remotes = rs.add(make_folder("Remotes"))
     for rname in ["MineHit", "FireBlaster", "ShopAction", "SpawnVehicle", "BossAlert", "WorldEvent", "VehicleFire", "VisualFX", "NPCDialogue"]:
         remotes.add(XmlNode("RemoteEvent", rname))

@@ -9,11 +9,13 @@ local Lighting = game:GetService("Lighting")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 local Debris = game:GetService("Debris")
+local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 local camera = workspace.CurrentCamera
 local GameConfig = require(ReplicatedStorage:WaitForChild("GameConfig"))
+local HangarPreviewBuilder = require(ReplicatedStorage:WaitForChild("HangarPreviewBuilder"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local ShopAction = Remotes:WaitForChild("ShopAction")
@@ -581,7 +583,7 @@ local function makeVisualButton(iconKind, titleText, subText, accentColor, callb
 	btn.AutoButtonColor = true
 	btn.Parent = actionDock
 	corner(btn, 13)
-	stroke(btn, accentColor, 2.2)
+	local btnStroke = stroke(btn, accentColor, 2.2)
 
 	local iconTile = Instance.new("Frame")
 	iconTile.Name = "IconTile"
@@ -594,8 +596,8 @@ local function makeVisualButton(iconKind, titleText, subText, accentColor, callb
 	drawButtonIcon(iconTile, iconKind)
 
 	local tLbl = Instance.new("TextLabel")
-	tLbl.Size = UDim2.new(1, -64, 0, 24)
-	tLbl.Position = UDim2.new(0, 58, 0, 8)
+	tLbl.Size = UDim2.new(1, -64, 0, 22)
+	tLbl.Position = UDim2.new(0, 58, 0, 7)
 	tLbl.BackgroundTransparency = 1
 	tLbl.Text = titleText
 	tLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -607,13 +609,14 @@ local function makeVisualButton(iconKind, titleText, subText, accentColor, callb
 	tLbl.Parent = btn
 
 	local sLbl = Instance.new("TextLabel")
-	sLbl.Size = UDim2.new(1, -64, 0, 18)
-	sLbl.Position = UDim2.new(0, 58, 0, 32)
+	sLbl.Size = UDim2.new(1, -64, 0, 17)
+	sLbl.Position = UDim2.new(0, 58, 0, 29)
 	sLbl.BackgroundTransparency = 1
 	sLbl.Text = subText
 	sLbl.TextColor3 = accentColor
 	sLbl.Font = Enum.Font.GothamBold
 	sLbl.TextSize = 11
+	sLbl.TextTruncate = Enum.TextTruncate.AtEnd
 	sLbl.TextXAlignment = Enum.TextXAlignment.Left
 	sLbl.Parent = btn
 
@@ -621,7 +624,7 @@ local function makeVisualButton(iconKind, titleText, subText, accentColor, callb
 		fireAudioCue(string.lower(tostring(iconKind)) == "hq" and "TeleportHQ" or "UIClick")
 		callback()
 	end)
-	return btn
+	return btn, sLbl, btnStroke
 end
 
 -- TOAST MESSAGE BANNER (ZIndex=30 so Shop & Flight toasts ALWAYS render ON TOP of ShopModal & Comms!)
@@ -767,6 +770,142 @@ stroke(shopModal, Color3.fromRGB(36, 195, 188), 2.5)
 local shopScale = Instance.new("UIScale")
 shopScale.Parent = shopModal
 
+-- BP-05: APOLLO-GLENDALE FLIGHT DEBRIEF CARD (ZIndex=25, Ethical Peak-End Stopping Cue!)
+local debriefModal = Instance.new("Frame")
+debriefModal.Name = "FlightDebriefModal"
+debriefModal.AnchorPoint = Vector2.new(0.5, 0.5)
+debriefModal.Size = UDim2.new(0, 476, 0, 306)
+debriefModal.Position = UDim2.new(0.5, 0, 0.5, 0)
+debriefModal.BackgroundColor3 = Color3.fromRGB(14, 22, 38)
+debriefModal.Visible = false
+debriefModal.ZIndex = 25
+debriefModal.Parent = gui
+corner(debriefModal, 18)
+stroke(debriefModal, Color3.fromRGB(248, 198, 68), 3)
+
+local debriefScale = Instance.new("UIScale")
+debriefScale.Parent = debriefModal
+
+local debriefBanner = Instance.new("Frame")
+debriefBanner.Size = UDim2.new(1, -24, 0, 48)
+debriefBanner.Position = UDim2.new(0, 12, 0, 12)
+debriefBanner.BackgroundColor3 = Color3.fromRGB(22, 38, 62)
+debriefBanner.Parent = debriefModal
+corner(debriefBanner, 12)
+stroke(debriefBanner, Color3.fromRGB(36, 195, 188), 1.8)
+
+local debriefTitle = Instance.new("TextLabel")
+debriefTitle.Size = UDim2.new(1, -16, 1, 0)
+debriefTitle.Position = UDim2.new(0, 8, 0, 0)
+debriefTitle.BackgroundTransparency = 1
+debriefTitle.Text = "🏆 APOLLO-GLENDALE FLIGHT #1 COMPLETE!"
+debriefTitle.TextColor3 = Color3.fromRGB(255, 224, 92)
+debriefTitle.Font = Enum.Font.FredokaOne
+debriefTitle.TextScaled = true
+debriefTitle.Parent = debriefBanner
+local debriefTitleCap = Instance.new("UITextSizeConstraint")
+debriefTitleCap.MaxTextSize = 20
+debriefTitleCap.Parent = debriefTitle
+
+local debriefStats = Instance.new("TextLabel")
+debriefStats.Size = UDim2.new(1, -32, 0, 120)
+debriefStats.Position = UDim2.new(0, 16, 0, 72)
+debriefStats.BackgroundColor3 = Color3.fromRGB(20, 30, 50)
+debriefStats.Text = ""
+debriefStats.TextColor3 = Color3.fromRGB(226, 240, 255)
+debriefStats.Font = Enum.Font.GothamBold
+debriefStats.TextSize = 13
+debriefStats.TextWrapped = true
+debriefStats.Parent = debriefModal
+corner(debriefStats, 12)
+stroke(debriefStats, Color3.fromRGB(55, 90, 130), 1.5)
+local debriefStatsPad = Instance.new("UIPadding")
+debriefStatsPad.PaddingLeft = UDim.new(0, 12)
+debriefStatsPad.PaddingRight = UDim.new(0, 12)
+debriefStatsPad.Parent = debriefStats
+
+local debriefNote = Instance.new("TextLabel")
+debriefNote.Size = UDim2.new(1, -32, 0, 34)
+debriefNote.Position = UDim2.new(0, 16, 0, 198)
+debriefNote.BackgroundTransparency = 1
+debriefNote.Text = "All Flight Wings, multipliers & Boss Trophies are saved forever — launch again or take a proud victory break!"
+debriefNote.TextColor3 = Color3.fromRGB(168, 228, 222)
+debriefNote.Font = Enum.Font.GothamBold
+debriefNote.TextSize = 12
+debriefNote.TextWrapped = true
+debriefNote.Parent = debriefModal
+
+local debriefNextBtn = Instance.new("TextButton")
+debriefNextBtn.Size = UDim2.new(0.5, -22, 0, 46)
+debriefNextBtn.Position = UDim2.new(0, 16, 1, -60)
+debriefNextBtn.BackgroundColor3 = Color3.fromRGB(36, 172, 118)
+debriefNextBtn.Text = "🚀 Start Flight #2"
+debriefNextBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+debriefNextBtn.Font = Enum.Font.GothamBlack
+debriefNextBtn.TextScaled = true
+debriefNextBtn.Parent = debriefModal
+corner(debriefNextBtn, 11)
+local debriefNextPad = Instance.new("UIPadding")
+debriefNextPad.PaddingLeft = UDim.new(0, 6)
+debriefNextPad.PaddingRight = UDim.new(0, 6)
+debriefNextPad.Parent = debriefNextBtn
+local debriefNextCap = Instance.new("UITextSizeConstraint")
+debriefNextCap.MaxTextSize = 14
+debriefNextCap.Parent = debriefNextBtn
+
+local debriefSaveBtn = Instance.new("TextButton")
+debriefSaveBtn.Size = UDim2.new(0.5, -22, 0, 46)
+debriefSaveBtn.Position = UDim2.new(0.5, 6, 1, -60)
+debriefSaveBtn.BackgroundColor3 = Color3.fromRGB(46, 122, 192)
+debriefSaveBtn.Text = "⭐ Progress Saved — Great Session!"
+debriefSaveBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+debriefSaveBtn.Font = Enum.Font.GothamBlack
+debriefSaveBtn.TextScaled = true
+debriefSaveBtn.Parent = debriefModal
+corner(debriefSaveBtn, 11)
+local debriefSavePad = Instance.new("UIPadding")
+debriefSavePad.PaddingLeft = UDim.new(0, 6)
+debriefSavePad.PaddingRight = UDim.new(0, 6)
+debriefSavePad.Parent = debriefSaveBtn
+local debriefSaveCap = Instance.new("UITextSizeConstraint")
+debriefSaveCap.MaxTextSize = 13
+debriefSaveCap.Parent = debriefSaveBtn
+
+local lastDebriefRank = 1
+local function showFlightDebrief(rank)
+	lastDebriefRank = math.max(1, tonumber(rank) or 1)
+	shopModal.Visible = false
+	local ls = player:FindFirstChild("leaderstats")
+	local starOreVal = ls and ls:FindFirstChild("StarOre")
+	local minedCount = starOreVal and starOreVal.Value or 0
+	local trophies = player:GetAttribute("BossTrophies") or 0
+	local cashMult = GameConfig.GetRebirthCashMult(lastDebriefRank)
+	local pieceMult = GameConfig.GetRebirthPieceMult(lastDebriefRank)
+	local wingPerk = lastDebriefRank >= 3 and "Unlocked: +25% Permanent Launch Bay Sell Bonus!"
+		or (lastDebriefRank == 2 and "Unlocked: Keep Upgraded Astro-Pup Leashes Forever!"
+		or "Unlocked: +15% Permanent Walk & Rover Speed!")
+
+	debriefTitle.Text = "🏆 APOLLO-GLENDALE FLIGHT #" .. tostring(lastDebriefRank) .. " COMPLETE!"
+	debriefStats.Text = string.format(
+		"☄ Career Star-Ore Mined: %s   •   🏆 Trophies: %s\n💵 Permanent Cash Multiplier: %.2fx\n💎 Permanent Star-Ore Yield: %.2fx\n🎖️ %s",
+		formatNum(minedCount), formatNum(trophies), cashMult, pieceMult, wingPerk
+	)
+	debriefNextBtn.Text = "🚀 Start Flight #" .. tostring(lastDebriefRank + 1)
+	debriefModal.Visible = true
+end
+
+debriefNextBtn.MouseButton1Click:Connect(function()
+	fireAudioCue("UIClick")
+	debriefModal.Visible = false
+	showToast("🚀 Flight #" .. tostring(lastDebriefRank + 1) .. " underway — your permanent V.S.A. Wing perks are active!")
+end)
+
+debriefSaveBtn.MouseButton1Click:Connect(function()
+	fireAudioCue("UIClick")
+	debriefModal.Visible = false
+	showToast("⭐ Flight #" .. tostring(lastDebriefRank) .. " Wings & progress safely saved — awesome mission today!")
+end)
+
 -- Unified Responsive HUD Layout (uses gui.AbsoluteSize so TopBarInset is respected on Phones, Tablets & Desktops!)
 local function updateResponsiveLayout()
 	local abs = gui.AbsoluteSize
@@ -774,6 +913,7 @@ local function updateResponsiveLayout()
 	local h = abs.Y > 100 and abs.Y or (camera and (camera.ViewportSize.Y - 58) or 662)
 
 	shopScale.Scale = math.clamp(math.min(1, (w - 20) / 740, (h - 20) / 480), 0.48, 1)
+	debriefScale.Scale = math.clamp(math.min(1, (w - 24) / 486, (h - 24) / 316), 0.56, 1)
 	toastScale.Scale = math.clamp(math.min(1, (w - 24) / 530), 0.62, 1)
 	commsScale.Scale = math.clamp(math.min(1, (w - 24) / 560, (h - 110) / 260), 0.58, 1)
 
@@ -840,8 +980,8 @@ closeBtn.Parent = shopModal
 corner(closeBtn, 10)
 
 local tabRow = Instance.new("Frame")
-tabRow.Size = UDim2.new(1, -32, 0, 40)
-tabRow.Position = UDim2.new(0, 16, 0, 56)
+tabRow.Size = UDim2.new(1, -28, 0, 38)
+tabRow.Position = UDim2.new(0, 14, 0, 56)
 tabRow.BackgroundTransparency = 1
 tabRow.Parent = shopModal
 
@@ -850,18 +990,135 @@ tabLayout.FillDirection = Enum.FillDirection.Horizontal
 tabLayout.Padding = UDim.new(0, 5)
 tabLayout.Parent = tabRow
 
+-- =====================================================================
+-- SPRINT B (v6.6): SIDE-BY-SIDE NASA/JPL HANGAR CONSOLE!
+-- Left Pane (52%): Illustrated Item Catalog | Right Pane (43%): 1 Shared 3D Turntable + Visual Stat Bars
+-- =====================================================================
 local listScroll = Instance.new("ScrollingFrame")
-listScroll.Size = UDim2.new(1, -32, 1, -114)
-listScroll.Position = UDim2.new(0, 16, 0, 104)
+listScroll.Name = "HangarListScroll"
+listScroll.Size = UDim2.new(0, 386, 1, -116)
+listScroll.Position = UDim2.new(0, 14, 0, 102)
 listScroll.BackgroundTransparency = 1
-listScroll.ScrollBarThickness = 8
-listScroll.ScrollBarImageColor3 = Color3.fromRGB(95, 195, 255)
+listScroll.ScrollBarThickness = 7
+listScroll.ScrollBarImageColor3 = Color3.fromRGB(75, 205, 215)
 listScroll.CanvasSize = UDim2.new(0, 0, 0, 400)
 listScroll.Parent = shopModal
 
 local listLayout = Instance.new("UIListLayout")
-listLayout.Padding = UDim.new(0, 9)
+listLayout.Padding = UDim.new(0, 6)
 listLayout.Parent = listScroll
+
+local inspectorPane = Instance.new("Frame")
+inspectorPane.Name = "HangarInspectorPane"
+inspectorPane.Size = UDim2.new(0, 316, 1, -116)
+inspectorPane.Position = UDim2.new(0, 410, 0, 102)
+inspectorPane.BackgroundColor3 = Color3.fromRGB(11, 18, 32)
+inspectorPane.Parent = shopModal
+corner(inspectorPane, 14)
+local inspectorStroke = stroke(inspectorPane, Color3.fromRGB(36, 195, 188), 2)
+
+-- 1 SINGLE SHARED 3D VIEWPORTFRAME TURNTABLE (paused when Hangar closed, drag-to-spin enabled!)
+local previewViewport = Instance.new("ViewportFrame")
+previewViewport.Name = "Hangar3DTurntable"
+previewViewport.Size = UDim2.new(1, -16, 0, 146)
+previewViewport.Position = UDim2.new(0, 8, 0, 8)
+previewViewport.BackgroundColor3 = Color3.fromRGB(16, 26, 44)
+previewViewport.Ambient = Color3.fromRGB(165, 178, 198)
+previewViewport.LightColor = Color3.fromRGB(255, 242, 215)
+previewViewport.LightDirection = Vector3.new(-1, -1, -1)
+previewViewport.Active = true
+previewViewport.Parent = inspectorPane
+corner(previewViewport, 11)
+stroke(previewViewport, Color3.fromRGB(48, 84, 118), 1.5)
+
+local previewCamera = Instance.new("Camera")
+previewCamera.FieldOfView = 36
+previewCamera.CFrame = CFrame.lookAt(Vector3.new(0, 3.6, 13.2), Vector3.new(0, 0.35, 0))
+previewCamera.Parent = previewViewport
+previewViewport.CurrentCamera = previewCamera
+
+local vpTag = Instance.new("TextLabel")
+vpTag.Size = UDim2.new(0, 96, 0, 18)
+vpTag.Position = UDim2.new(0, 7, 0, 6)
+vpTag.BackgroundColor3 = Color3.fromRGB(12, 20, 36)
+vpTag.BackgroundTransparency = 0.25
+vpTag.Text = "🛰️ 3D SPEC"
+vpTag.TextColor3 = Color3.fromRGB(110, 238, 228)
+vpTag.Font = Enum.Font.GothamBlack
+vpTag.TextSize = 10
+vpTag.Parent = previewViewport
+corner(vpTag, 5)
+
+local vpSpinHint = Instance.new("TextLabel")
+vpSpinHint.Size = UDim2.new(0, 94, 0, 18)
+vpSpinHint.Position = UDim2.new(1, -100, 1, -24)
+vpSpinHint.BackgroundColor3 = Color3.fromRGB(12, 20, 36)
+vpSpinHint.BackgroundTransparency = 0.25
+vpSpinHint.Text = "↻ Drag to spin"
+vpSpinHint.TextColor3 = Color3.fromRGB(200, 220, 240)
+vpSpinHint.Font = Enum.Font.GothamBold
+vpSpinHint.TextSize = 10
+vpSpinHint.Parent = previewViewport
+corner(vpSpinHint, 5)
+
+local inspectorTitle = Instance.new("TextLabel")
+inspectorTitle.Size = UDim2.new(1, -18, 0, 22)
+inspectorTitle.Position = UDim2.new(0, 9, 0, 159)
+inspectorTitle.BackgroundTransparency = 1
+inspectorTitle.Text = "Astro Quad Rover"
+inspectorTitle.TextColor3 = Color3.fromRGB(255, 245, 215)
+inspectorTitle.Font = Enum.Font.FredokaOne
+inspectorTitle.TextSize = 17
+inspectorTitle.TextTruncate = Enum.TextTruncate.AtEnd
+inspectorTitle.TextXAlignment = Enum.TextXAlignment.Left
+inspectorTitle.Parent = inspectorPane
+
+local inspectorSub = Instance.new("TextLabel")
+inspectorSub.Size = UDim2.new(1, -18, 0, 16)
+inspectorSub.Position = UDim2.new(0, 9, 0, 181)
+inspectorSub.BackgroundTransparency = 1
+inspectorSub.Text = ""
+inspectorSub.TextColor3 = Color3.fromRGB(165, 198, 228)
+inspectorSub.Font = Enum.Font.GothamBold
+inspectorSub.TextSize = 11
+inspectorSub.TextTruncate = Enum.TextTruncate.AtEnd
+inspectorSub.TextXAlignment = Enum.TextXAlignment.Left
+inspectorSub.Parent = inspectorPane
+
+local chipRow = Instance.new("Frame")
+chipRow.Size = UDim2.new(1, -18, 0, 20)
+chipRow.Position = UDim2.new(0, 9, 0, 199)
+chipRow.BackgroundTransparency = 1
+chipRow.Parent = inspectorPane
+
+local chipLayout = Instance.new("UIListLayout")
+chipLayout.FillDirection = Enum.FillDirection.Horizontal
+chipLayout.Padding = UDim.new(0, 6)
+chipLayout.Parent = chipRow
+
+local statsHolder = Instance.new("Frame")
+statsHolder.Size = UDim2.new(1, -18, 0, 84)
+statsHolder.Position = UDim2.new(0, 9, 0, 223)
+statsHolder.BackgroundTransparency = 1
+statsHolder.Parent = inspectorPane
+
+local statsLayout = Instance.new("UIListLayout")
+statsLayout.Padding = UDim.new(0, 4)
+statsLayout.Parent = statsHolder
+
+local inspectorActionBtn = Instance.new("TextButton")
+inspectorActionBtn.Name = "InspectorActionBtn"
+inspectorActionBtn.Size = UDim2.new(1, -18, 0, 44)
+inspectorActionBtn.Position = UDim2.new(0, 9, 1, -52)
+inspectorActionBtn.BackgroundColor3 = Color3.fromRGB(34, 168, 95)
+inspectorActionBtn.Text = "BUY"
+inspectorActionBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+inspectorActionBtn.TextStrokeTransparency = 0.3
+inspectorActionBtn.Font = Enum.Font.GothamBlack
+inspectorActionBtn.TextSize = 14
+inspectorActionBtn.TextWrapped = true
+inspectorActionBtn.Parent = inspectorPane
+corner(inspectorActionBtn, 11)
 
 local currentTab = "Vehicles"
 local tabButtons = {}
@@ -869,9 +1126,86 @@ local currentCash = 0
 local rebirthConfirmUntil = 0
 local livePlotStatsLbl = nil
 local livePlotCollectBtn = nil
+local selectedKeyByTab = {}
+local currentInspectorAction = nil
+
+-- Single 3D Preview state + smooth drag-to-spin & zero-churn Heartbeat!
+local activePreviewModel = nil
+local lastPreviewKey = nil
+local previewYaw = math.rad(28)
+local isDraggingPreview = false
+local activeDragInput = nil
+local dragLastX = 0
+
+previewViewport.InputBegan:Connect(function(input)
+	if not isDraggingPreview and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+		isDraggingPreview = true
+		activeDragInput = input
+		dragLastX = input.Position.X
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if not isDraggingPreview or not activeDragInput then return end
+	local isSameTouch = (activeDragInput.UserInputType == Enum.UserInputType.Touch and input == activeDragInput)
+	local isMouseMove = (activeDragInput.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement)
+	if isSameTouch or isMouseMove then
+		local dx = input.Position.X - dragLastX
+		dragLastX = input.Position.X
+		previewYaw += dx * 0.015
+	end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+	if activeDragInput and input == activeDragInput then
+		isDraggingPreview = false
+		activeDragInput = nil
+	end
+end)
+
+shopModal:GetPropertyChangedSignal("Visible"):Connect(function()
+	if not shopModal.Visible then
+		isDraggingPreview = false
+		activeDragInput = nil
+	end
+end)
+
+RunService.Heartbeat:Connect(function(dt)
+	if not shopModal.Visible or not activePreviewModel or not activePreviewModel.Parent then
+		return
+	end
+	if not isDraggingPreview then
+		previewYaw += dt * 0.58
+	end
+	activePreviewModel:PivotTo(CFrame.Angles(0, previewYaw, 0))
+end)
+
+local function set3DPreview(previewKey, tabKey, item)
+	if lastPreviewKey == previewKey and activePreviewModel and activePreviewModel.Parent then
+		return
+	end
+	lastPreviewKey = previewKey
+	if activePreviewModel then
+		activePreviewModel:Destroy()
+		activePreviewModel = nil
+	end
+	local model = HangarPreviewBuilder.Build3DPreview(tabKey, item)
+	model.Parent = previewViewport
+	activePreviewModel = model
+	previewYaw = math.rad(28)
+	activePreviewModel:PivotTo(CFrame.Angles(0, previewYaw, 0))
+end
+
+inspectorActionBtn.MouseButton1Click:Connect(function()
+	if currentInspectorAction then
+		fireAudioCue("UIClick")
+		currentInspectorAction()
+	end
+end)
 
 closeBtn.MouseButton1Click:Connect(function()
 	shopModal.Visible = false
+	isDraggingPreview = false
 	rebirthConfirmUntil = 0
 end)
 
@@ -880,9 +1214,81 @@ local function hasOwnedVehicle(vId)
 	return string.find(s, "," .. tostring(vId) .. ",", 1, true) ~= nil
 end
 
+local function clearChildrenOfClass(parent, className)
+	for _, ch in ipairs(parent:GetChildren()) do
+		if ch:IsA(className) then ch:Destroy() end
+	end
+end
+
+local function addMilestoneChip(text, bgColor, textColor)
+	local chip = Instance.new("TextLabel")
+	chip.AutomaticSize = Enum.AutomaticSize.X
+	chip.Size = UDim2.new(0, 0, 1, 0)
+	chip.BackgroundColor3 = bgColor
+	chip.Text = "  " .. text .. "  "
+	chip.TextColor3 = textColor or Color3.fromRGB(16, 20, 30)
+	chip.Font = Enum.Font.GothamBlack
+	chip.TextSize = 10
+	chip.Parent = chipRow
+	corner(chip, 6)
+end
+
+-- Visual Stat Comparison Bar with emerald green +delta segment!
+local function addStatBar(label, valueText, deltaText, baseRatio, targetRatio, barColor)
+	local row = Instance.new("Frame")
+	row.Size = UDim2.new(1, 0, 0, 25)
+	row.BackgroundTransparency = 1
+	row.Parent = statsHolder
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(0.45, 0, 0, 13)
+	lbl.BackgroundTransparency = 1
+	lbl.Text = label
+	lbl.TextColor3 = Color3.fromRGB(190, 212, 236)
+	lbl.Font = Enum.Font.GothamBold
+	lbl.TextSize = 11
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.Parent = row
+
+	local valLbl = Instance.new("TextLabel")
+	valLbl.Size = UDim2.new(0.55, 0, 0, 13)
+	valLbl.Position = UDim2.new(0.45, 0, 0, 0)
+	valLbl.BackgroundTransparency = 1
+	valLbl.Text = deltaText and (valueText .. "  " .. deltaText) or valueText
+	valLbl.TextColor3 = deltaText and Color3.fromRGB(110, 252, 155) or Color3.fromRGB(240, 246, 255)
+	valLbl.Font = Enum.Font.GothamBlack
+	valLbl.TextSize = 11
+	valLbl.TextXAlignment = Enum.TextXAlignment.Right
+	valLbl.Parent = row
+
+	local track = Instance.new("Frame")
+	track.Size = UDim2.new(1, 0, 0, 8)
+	track.Position = UDim2.new(0, 0, 0, 15)
+	track.BackgroundColor3 = Color3.fromRGB(24, 34, 54)
+	track.Parent = row
+	corner(track, 4)
+
+	local bR = math.clamp(baseRatio or 0, 0, 1)
+	local tR = math.clamp(targetRatio or bR, 0, 1)
+
+	if tR > bR then
+		local gainFill = Instance.new("Frame")
+		gainFill.Size = UDim2.new(tR, 0, 1, 0)
+		gainFill.BackgroundColor3 = Color3.fromRGB(72, 245, 145)
+		gainFill.Parent = track
+		corner(gainFill, 4)
+	end
+
+	local baseFill = Instance.new("Frame")
+	baseFill.Size = UDim2.new(math.min(bR, tR), 0, 1, 0)
+	baseFill.BackgroundColor3 = barColor or Color3.fromRGB(36, 195, 188)
+	baseFill.Parent = track
+	corner(baseFill, 4)
+end
+
 local function makeCustomCard(height, accentColor)
 	local card = Instance.new("Frame")
-	card.Size = UDim2.new(1, -14, 0, height)
+	card.Size = UDim2.new(1, -10, 0, height)
 	card.BackgroundColor3 = Color3.fromRGB(22, 30, 48)
 	card.Parent = listScroll
 	corner(card, 12)
@@ -899,18 +1305,190 @@ local function refreshPlotVaultInPlace()
 	local vaultCash = player:GetAttribute("PlotVaultCash") or 0
 	local plotRate = player:GetAttribute("PlotCashPerSec") or 0
 	livePlotStatsLbl.Text = string.format(
-		"Passive Rate: $%s/sec   •   Launch Bay Sell Mult: %.2fx\nVault Ready: $%s  (Or step on your HQ Vault Pad!)",
+		"Rate: $%s/s • Sell: %.2fx\nVault Ready: $%s",
 		formatNum(plotRate), sellMult, formatNum(vaultCash)
 	)
 	livePlotCollectBtn.BackgroundColor3 = vaultCash > 0 and Color3.fromRGB(36, 185, 95) or Color3.fromRGB(64, 74, 92)
-	livePlotCollectBtn.Text = vaultCash > 0 and ("COLLECT $" .. formatNum(vaultCash)) or "VAULT EMPTY"
+	livePlotCollectBtn.Text = vaultCash > 0 and ("COLLECT\n$" .. formatNum(vaultCash)) or "VAULT\nEMPTY"
 end
 
-local function rebuildShopList()
+local function getMilestoneChipsFor(tabKey, item)
+	local chips = {}
+	if tabKey == "Vehicles" then
+		if (item.Seats or 1) >= 2 then table.insert(chips, { "2 SEATS CO-OP!", Color3.fromRGB(70, 235, 165) }) end
+		if item.Id == 2 then table.insert(chips, { "UNLOCKS T3 GOLD!", Color3.fromRGB(255, 212, 72) })
+		elseif item.Id == 5 then table.insert(chips, { "UNLOCKS T4 VERDUGO!", Color3.fromRGB(235, 115, 255) })
+		elseif item.Id == 9 then table.insert(chips, { "UNLOCKS T5 MAGMA!", Color3.fromRGB(255, 135, 55) })
+		elseif item.Id == 13 then table.insert(chips, { "TWIN CANNONS • T6!", Color3.fromRGB(75, 245, 230) })
+		elseif item.Id >= 14 then table.insert(chips, { "TWIN CANNONS!", Color3.fromRGB(255, 212, 72) }) end
+	elseif tabKey == "Drills" then
+		if item.Id == 3 then table.insert(chips, { "UNLOCKS T3 GOLD!", Color3.fromRGB(255, 212, 72) })
+		elseif item.Id == 6 then table.insert(chips, { "UNLOCKS T4 VERDUGO!", Color3.fromRGB(235, 115, 255) })
+		elseif item.Id == 10 then table.insert(chips, { "UNLOCKS T5 MAGMA!", Color3.fromRGB(255, 135, 55) })
+		elseif item.Id == 14 then table.insert(chips, { "UNLOCKS T6 RIFT!", Color3.fromRGB(75, 245, 230) })
+		elseif item.Id == 20 then table.insert(chips, { "ULTIMATE TIER 20!", Color3.fromRGB(255, 224, 92) }) end
+		if (item.YieldMult or 1) >= 2 then
+			table.insert(chips, { string.format("%.1fx ORE YIELD", item.YieldMult), Color3.fromRGB(115, 242, 255) })
+		end
+	elseif tabKey == "Blasters" then
+		if (item.Projectiles or 1) >= 2 then
+			table.insert(chips, { tostring(item.Projectiles) .. "x MULTI-ORB!", Color3.fromRGB(115, 242, 255) })
+		end
+		if (item.SplashRadius or 0) >= 6 then
+			table.insert(chips, { "WIDE SPLASH POP!", Color3.fromRGB(255, 195, 72) })
+		end
+	elseif tabKey == "Backpacks" then
+		if item.Capacity >= 160 then
+			table.insert(chips, { "DEEP HAUL PACK!", Color3.fromRGB(115, 242, 255) })
+		end
+		if item.Id == 20 then
+			table.insert(chips, { "2,000 MAX PIECES!", Color3.fromRGB(255, 224, 92) })
+		end
+	elseif tabKey == "Leashes" then
+		table.insert(chips, { "+20% V.S.A. SELL BUFF!", Color3.fromRGB(95, 245, 165) })
+		table.insert(chips, { tostring(item.MaxDogs) .. " ASTRO-PUPS", Color3.fromRGB(255, 212, 72) })
+	end
+	return chips
+end
+
+-- Forward declaration so row click handlers can re-render cleanly!
+local rebuildShopList
+
+local function populateStandardInspector(tabKey, item, eqVeh, bpLv, drillLv, blasterLv, leashLv)
+	local accent = item.Color or item.BodyColor or Color3.fromRGB(36, 195, 188)
+	inspectorStroke.Color = accent
+	inspectorTitle.Text = "#" .. tostring(item.Id) .. "  " .. item.Name
+	inspectorSub.Text = item.Class and (string.upper(item.Class) .. " CLASS  •  " .. (item.Desc or "")) or (item.Desc or "")
+	set3DPreview(tabKey .. "_" .. tostring(item.Id), tabKey, item)
+
+	clearChildrenOfClass(chipRow, "GuiObject")
+	clearChildrenOfClass(statsHolder, "GuiObject")
+	local chips = getMilestoneChipsFor(tabKey, item)
+	for i = 1, math.min(2, #chips) do
+		addMilestoneChip(chips[i][1], chips[i][2])
+	end
+
+	local canAfford = currentCash >= (item.Cost or 0)
+	currentInspectorAction = nil
+
+	if tabKey == "Vehicles" then
+		local cur = eqVeh > 0 and GameConfig.Vehicles[eqVeh] or nil
+		local curCargo = cur and (cur.StorageCapacity or 0) or 0
+		local curPlow = cur and (cur.MineDamage or 0) or 0
+		local curSpeed = cur and (cur.MaxSpeed or 0) or 0
+		local dCargo = (item.StorageCapacity or 0) - curCargo
+		local dPlow = (item.MineDamage or 0) - curPlow
+		local dSpeed = (item.MaxSpeed or 0) - curSpeed
+		addStatBar("Cargo Hold", "+" .. formatNum(item.StorageCapacity), dCargo > 0 and ("(+" .. formatNum(dCargo) .. ")") or nil, math.sqrt(curCargo / 4400), math.sqrt((item.StorageCapacity or 0) / 4400), Color3.fromRGB(36, 195, 188))
+		addStatBar("Plow Power", formatNum(item.MineDamage) .. " DMG", dPlow > 0 and ("(+" .. formatNum(dPlow) .. ")") or nil, math.sqrt(curPlow / 50000), math.sqrt((item.MineDamage or 0) / 50000), Color3.fromRGB(248, 195, 65))
+		addStatBar("Top Speed", tostring(item.MaxSpeed) .. " mph", dSpeed > 0 and ("(+" .. tostring(dSpeed) .. ")") or nil, curSpeed / 120, (item.MaxSpeed or 0) / 120, Color3.fromRGB(95, 190, 255))
+
+		local owned = hasOwnedVehicle(item.Id)
+		if owned and eqVeh == item.Id then
+			inspectorActionBtn.Text = "🚀 SPAWN ROVER"
+			inspectorActionBtn.BackgroundColor3 = Color3.fromRGB(34, 168, 95)
+		elseif owned then
+			inspectorActionBtn.Text = "EQUIP & SPAWN"
+			inspectorActionBtn.BackgroundColor3 = Color3.fromRGB(40, 130, 225)
+		else
+			inspectorActionBtn.Text = canAfford and ("BUY ROVER  $" .. formatNum(item.Cost)) or ("NEED $" .. formatNum(item.Cost - currentCash) .. " MORE")
+			inspectorActionBtn.BackgroundColor3 = canAfford and Color3.fromRGB(34, 168, 95) or Color3.fromRGB(68, 76, 96)
+		end
+		currentInspectorAction = function()
+			ShopAction:FireServer("BuyOrEquipVehicle", item.Id)
+			if owned or canAfford then
+				shopModal.Visible = false
+				isDraggingPreview = false
+				rebirthConfirmUntil = 0
+			end
+		end
+
+	elseif tabKey == "Backpacks" then
+		local cur = GameConfig.Backpacks[bpLv] or GameConfig.Backpacks[1]
+		local dCap = item.Capacity - cur.Capacity
+		addStatBar("Star-Ore Hold", formatNum(item.Capacity) .. " Pieces", dCap > 0 and ("(+" .. formatNum(dCap) .. ")") or nil, math.sqrt(cur.Capacity / 2000), math.sqrt(item.Capacity / 2000), Color3.fromRGB(36, 195, 188))
+		addStatBar("Pack Tier", "Tier " .. tostring(item.Id) .. " / 20", item.Id > bpLv and ("(+" .. tostring(item.Id - bpLv) .. ")") or nil, bpLv / 20, item.Id / 20, Color3.fromRGB(248, 195, 65))
+		addStatBar("Haul Efficiency", string.format("%.1fx Bigger", item.Capacity / 10), nil, 0, math.min(1, item.Id / 20), Color3.fromRGB(115, 225, 255))
+
+		if bpLv >= item.Id then
+			inspectorActionBtn.Text = bpLv == item.Id and "✓ EQUIPPED" or "✓ OWNED"
+			inspectorActionBtn.BackgroundColor3 = Color3.fromRGB(54, 68, 92)
+		else
+			inspectorActionBtn.Text = canAfford and ("BUY PACK  $" .. formatNum(item.Cost)) or ("NEED $" .. formatNum(item.Cost - currentCash) .. " MORE")
+			inspectorActionBtn.BackgroundColor3 = canAfford and Color3.fromRGB(34, 168, 95) or Color3.fromRGB(68, 76, 96)
+			currentInspectorAction = function()
+				ShopAction:FireServer("BuyBackpack", item.Id)
+			end
+		end
+
+	elseif tabKey == "Drills" then
+		local cur = GameConfig.Drills[drillLv] or GameConfig.Drills[1]
+		local dDmg = item.Damage - cur.Damage
+		local dYld = (item.YieldMult or 1) - (cur.YieldMult or 1)
+		local dRng = item.Range - cur.Range
+		addStatBar("Drill Power", formatNum(item.Damage) .. " DMG", dDmg > 0 and ("(+" .. formatNum(dDmg) .. ")") or nil, math.sqrt(cur.Damage / 34000), math.sqrt(item.Damage / 34000), Color3.fromRGB(248, 195, 65))
+		addStatBar("Ore Yield", string.format("%.2fx", item.YieldMult or 1), dYld > 0.01 and string.format("(+%.2fx)", dYld) or nil, (cur.YieldMult or 1) / 13, (item.YieldMult or 1) / 13, Color3.fromRGB(36, 195, 188))
+		addStatBar("Reach Range", tostring(item.Range) .. " studs", dRng > 0 and ("(+" .. tostring(dRng) .. ")") or nil, cur.Range / 30, item.Range / 30, Color3.fromRGB(115, 205, 255))
+
+		if drillLv >= item.Id then
+			inspectorActionBtn.Text = drillLv == item.Id and "✓ EQUIPPED" or "✓ OWNED"
+			inspectorActionBtn.BackgroundColor3 = Color3.fromRGB(54, 68, 92)
+		else
+			inspectorActionBtn.Text = canAfford and ("BUY DRILL  $" .. formatNum(item.Cost)) or ("NEED $" .. formatNum(item.Cost - currentCash) .. " MORE")
+			inspectorActionBtn.BackgroundColor3 = canAfford and Color3.fromRGB(34, 168, 95) or Color3.fromRGB(68, 76, 96)
+			currentInspectorAction = function()
+				ShopAction:FireServer("BuyDrill", item.Id)
+			end
+		end
+
+	elseif tabKey == "Blasters" then
+		local cur = GameConfig.Blasters[blasterLv] or GameConfig.Blasters[1]
+		local curVolley = cur.Damage * (cur.Projectiles or 1)
+		local itemVolley = item.Damage * (item.Projectiles or 1)
+		local dVol = itemVolley - curVolley
+		local dProj = (item.Projectiles or 1) - (cur.Projectiles or 1)
+		local dSpl = (item.SplashRadius or 0) - (cur.SplashRadius or 0)
+		addStatBar("Volley Power", formatNum(itemVolley) .. " DMG", dVol > 0 and ("(+" .. formatNum(dVol) .. ")") or nil, math.sqrt(curVolley / 5600), math.sqrt(itemVolley / 5600), Color3.fromRGB(255, 125, 195))
+		addStatBar("Star-Orbs", tostring(item.Projectiles or 1) .. "x Orbs", dProj > 0 and ("(+" .. tostring(dProj) .. ")") or nil, (cur.Projectiles or 1) / 5, (item.Projectiles or 1) / 5, Color3.fromRGB(85, 225, 255))
+		addStatBar("Splash Pop", tostring(item.SplashRadius or 0) .. " studs", dSpl > 0 and ("(+" .. tostring(dSpl) .. ")") or nil, (cur.SplashRadius or 0) / 20, (item.SplashRadius or 0) / 20, Color3.fromRGB(248, 195, 65))
+
+		if blasterLv >= item.Id then
+			inspectorActionBtn.Text = blasterLv == item.Id and "✓ EQUIPPED" or "✓ OWNED"
+			inspectorActionBtn.BackgroundColor3 = Color3.fromRGB(54, 68, 92)
+		else
+			inspectorActionBtn.Text = canAfford and ("BUY BLASTER  $" .. formatNum(item.Cost)) or ("NEED $" .. formatNum(item.Cost - currentCash) .. " MORE")
+			inspectorActionBtn.BackgroundColor3 = canAfford and Color3.fromRGB(34, 168, 95) or Color3.fromRGB(68, 76, 96)
+			currentInspectorAction = function()
+				ShopAction:FireServer("BuyBlaster", item.Id)
+			end
+		end
+
+	elseif tabKey == "Leashes" then
+		local cur = GameConfig.Leashes[leashLv] or GameConfig.Leashes[1]
+		local dDogs = item.MaxDogs - cur.MaxDogs
+		local dPay = item.PayMultiplier - cur.PayMultiplier
+		addStatBar("Astro-Pup Pack", tostring(item.MaxDogs) .. " Pups", dDogs > 0 and ("(+" .. tostring(dDogs) .. ")") or nil, cur.MaxDogs / 8, item.MaxDogs / 8, Color3.fromRGB(248, 195, 65))
+		addStatBar("Stroll Pay", string.format("%.2fx", item.PayMultiplier), dPay > 0.01 and string.format("(+%.2fx)", dPay) or nil, cur.PayMultiplier / 4.5, item.PayMultiplier / 4.5, Color3.fromRGB(72, 235, 160))
+		addStatBar("V.S.A. Sell Buff", "+20% Sell Bonus", nil, 0, 1, Color3.fromRGB(36, 195, 188))
+
+		if leashLv >= item.Id then
+			inspectorActionBtn.Text = leashLv == item.Id and "✓ EQUIPPED" or "✓ OWNED"
+			inspectorActionBtn.BackgroundColor3 = Color3.fromRGB(54, 68, 92)
+		else
+			inspectorActionBtn.Text = canAfford and ("BUY LEASH  $" .. formatNum(item.Cost)) or ("NEED $" .. formatNum(item.Cost - currentCash) .. " MORE")
+			inspectorActionBtn.BackgroundColor3 = canAfford and Color3.fromRGB(34, 168, 95) or Color3.fromRGB(68, 76, 96)
+			currentInspectorAction = function()
+				ShopAction:FireServer("BuyLeash", item.Id)
+			end
+		end
+	end
+end
+
+rebuildShopList = function(autoScrollToNext)
 	livePlotStatsLbl = nil
 	livePlotCollectBtn = nil
 	for _, ch in ipairs(listScroll:GetChildren()) do
-		if ch:IsA("Frame") then ch:Destroy() end
+		if ch:IsA("GuiObject") then ch:Destroy() end
 	end
 
 	for tName, btn in pairs(tabButtons) do
@@ -944,130 +1522,178 @@ local function rebuildShopList()
 	local rebirths = player:GetAttribute("Rebirths") or 0
 
 	-- =================================================================
-	-- SPECIAL TAB 6: PERSONAL HQ REFINERY PLOT UPGRADES
+	-- SPECIAL TAB 6: PERSONAL HQ MISSION CONTROL BAY (LIVE VAULT + 3D TRACK INSPECTOR!)
 	-- =================================================================
 	if currentTab == "Plot" then
 		local sellMult = sellLv > 0 and GameConfig.PlotSellMults[sellLv] and GameConfig.PlotSellMults[sellLv].Mult or 1.0
 
-		local summaryCard = makeCustomCard(88, Color3.fromRGB(36, 195, 188))
+		local summaryCard = makeCustomCard(78, Color3.fromRGB(36, 195, 188))
 		local sTitle = Instance.new("TextLabel")
-		sTitle.Size = UDim2.new(0.68, 0, 0, 28)
-		sTitle.Position = UDim2.new(0, 14, 0, 10)
+		sTitle.Size = UDim2.new(0.64, 0, 0, 22)
+		sTitle.Position = UDim2.new(0, 10, 0, 7)
 		sTitle.BackgroundTransparency = 1
-		sTitle.Text = "🛰️ YOUR V.S.A. MISSION CONTROL BAY"
+		sTitle.Text = "🛰️ MISSION CONTROL BAY"
 		sTitle.TextColor3 = Color3.fromRGB(125, 255, 195)
 		sTitle.Font = Enum.Font.FredokaOne
-		sTitle.TextSize = 19
+		sTitle.TextSize = 15
 		sTitle.TextXAlignment = Enum.TextXAlignment.Left
 		sTitle.Parent = summaryCard
 
 		local sStats = Instance.new("TextLabel")
-		sStats.Size = UDim2.new(0.68, 0, 0, 40)
-		sStats.Position = UDim2.new(0, 14, 0, 40)
+		sStats.Size = UDim2.new(0.64, 0, 0, 42)
+		sStats.Position = UDim2.new(0, 10, 0, 30)
 		sStats.BackgroundTransparency = 1
 		sStats.Text = string.format(
-			"Passive Rate: $%s/sec   •   Launch Bay Sell Mult: %.2fx\nVault Ready: $%s  (Or step on your HQ Vault Pad!)",
+			"Rate: $%s/s • Sell: %.2fx\nVault Ready: $%s",
 			formatNum(plotRate), sellMult, formatNum(vaultCash)
 		)
 		sStats.TextColor3 = Color3.fromRGB(215, 235, 245)
 		sStats.Font = Enum.Font.GothamBold
-		sStats.TextSize = 12
+		sStats.TextSize = 11
 		sStats.TextWrapped = true
 		sStats.TextXAlignment = Enum.TextXAlignment.Left
 		sStats.Parent = summaryCard
 		livePlotStatsLbl = sStats
 
 		local collectBtn = Instance.new("TextButton")
-		collectBtn.Size = UDim2.new(0, 170, 0, 50)
-		collectBtn.Position = UDim2.new(1, -184, 0.5, -25)
+		collectBtn.Size = UDim2.new(0, 118, 0, 52)
+		collectBtn.Position = UDim2.new(1, -126, 0.5, -26)
 		collectBtn.BackgroundColor3 = vaultCash > 0 and Color3.fromRGB(36, 185, 95) or Color3.fromRGB(64, 74, 92)
-		collectBtn.Text = vaultCash > 0 and ("COLLECT $" .. formatNum(vaultCash)) or "VAULT EMPTY"
+		collectBtn.Text = vaultCash > 0 and ("COLLECT\n$" .. formatNum(vaultCash)) or "VAULT\nEMPTY"
 		collectBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 		collectBtn.Font = Enum.Font.GothamBlack
-		collectBtn.TextSize = 14
+		collectBtn.TextSize = 12
+		collectBtn.TextWrapped = true
 		collectBtn.Parent = summaryCard
-		corner(collectBtn, 10)
+		corner(collectBtn, 9)
 		collectBtn.MouseButton1Click:Connect(function()
+			fireAudioCue("UIClick")
 			ShopAction:FireServer("CollectPlotVault")
 		end)
 		livePlotCollectBtn = collectBtn
 
-		local function addPlotTrack(icon, trackName, curLv, maxLv, tableCfg, actionName, accentColor, lockedReason)
-			local nextCfg = tableCfg[curLv + 1]
-			local card = makeCustomCard(86, accentColor)
+		local tracks = {
+			{ Key = "Dropper", Kind = "Dropper", Title = "Auto-Dropper", curLv = dropLv, cfg = GameConfig.PlotDroppers, action = "BuyPlotDropper", accent = Color3.fromRGB(36, 195, 188), lock = nil },
+			{ Key = "Sell",    Kind = "Sell",    Title = "Sell Multiplier", curLv = sellLv, cfg = GameConfig.PlotSellMults, action = "BuyPlotSell", accent = Color3.fromRGB(248, 195, 65), lock = nil },
+			{ Key = "Drone",   Kind = "Drone",   Title = "Sputnik Drones", curLv = droneLv, cfg = GameConfig.PlotDrones, action = "BuyPlotDrone", accent = Color3.fromRGB(165, 215, 255), lock = dropLv <= 0 and "NEED DROPPER LV 1 FIRST" or nil },
+		}
+		local selKey = selectedKeyByTab["Plot"] or "Dropper"
+		local selTrack = tracks[1]
+		for _, tr in ipairs(tracks) do
+			if tr.Key == selKey then selTrack = tr; break end
+		end
+		selectedKeyByTab["Plot"] = selTrack.Key
 
-			local badge = Instance.new("TextLabel")
-			badge.Size = UDim2.new(0, 72, 0, 26)
-			badge.Position = UDim2.new(0, 12, 0, 10)
-			badge.BackgroundColor3 = accentColor
-			badge.Text = "LV " .. tostring(curLv) .. "/" .. tostring(maxLv)
-			badge.TextColor3 = Color3.fromRGB(16, 20, 30)
-			badge.Font = Enum.Font.GothamBlack
-			badge.TextSize = 12
-			badge.Parent = card
-			corner(badge, 7)
+		for _, tr in ipairs(tracks) do
+			local nextCfg = tr.cfg[tr.curLv + 1]
+			local isSel = (tr.Key == selTrack.Key)
+			local rowBtn = Instance.new("TextButton")
+			rowBtn.Size = UDim2.new(1, -10, 0, 74)
+			rowBtn.BackgroundColor3 = isSel and Color3.fromRGB(28, 42, 68) or Color3.fromRGB(20, 28, 45)
+			rowBtn.Text = ""
+			rowBtn.AutoButtonColor = false
+			rowBtn.Parent = listScroll
+			corner(rowBtn, 11)
+			stroke(rowBtn, isSel and Color3.fromRGB(255, 224, 92) or tr.accent, isSel and 2.5 or 1.4)
+
+			local iconTile = makeBox(rowBtn, UDim2.new(0, 50, 0, 50), UDim2.new(0, 10, 0.5, -25), Color3.fromRGB(12, 20, 34), 9)
+			HangarPreviewBuilder.DrawItemIcon(iconTile, "Plot", { TrackKind = tr.Kind, Color = tr.accent })
 
 			local nameLbl = Instance.new("TextLabel")
-			nameLbl.Size = UDim2.new(1, -280, 0, 26)
-			nameLbl.Position = UDim2.new(0, 92, 0, 10)
+			nameLbl.Size = UDim2.new(1, -148, 0, 22)
+			nameLbl.Position = UDim2.new(0, 68, 0, 12)
 			nameLbl.BackgroundTransparency = 1
-			nameLbl.Text = icon .. " " .. trackName .. (nextCfg and (" → " .. nextCfg.Name) or " (MAXED!)")
+			nameLbl.Text = tr.Title
 			nameLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 			nameLbl.Font = Enum.Font.GothamBlack
-			nameLbl.TextSize = 13
-			nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
+			nameLbl.TextSize = 14
 			nameLbl.TextXAlignment = Enum.TextXAlignment.Left
-			nameLbl.Parent = card
+			nameLbl.Parent = rowBtn
 
-			local descLbl = Instance.new("TextLabel")
-			descLbl.Size = UDim2.new(1, -200, 0, 38)
-			descLbl.Position = UDim2.new(0, 12, 0, 42)
-			descLbl.BackgroundTransparency = 1
-			descLbl.Text = nextCfg and nextCfg.Desc or "Maximum level reached! Apollo-Glendale Flight Launch multiplies this even further!"
-			descLbl.TextColor3 = Color3.fromRGB(195, 215, 238)
-			descLbl.Font = Enum.Font.Gotham
-			descLbl.TextSize = 12
-			descLbl.TextWrapped = true
-			descLbl.TextXAlignment = Enum.TextXAlignment.Left
-			descLbl.Parent = card
+			local subLbl = Instance.new("TextLabel")
+			subLbl.Size = UDim2.new(1, -148, 0, 20)
+			subLbl.Position = UDim2.new(0, 68, 0, 36)
+			subLbl.BackgroundTransparency = 1
+			subLbl.Text = nextCfg and ("Next: " .. nextCfg.Name) or "MAX LEVEL REACHED!"
+			subLbl.TextColor3 = Color3.fromRGB(185, 208, 232)
+			subLbl.Font = Enum.Font.GothamBold
+			subLbl.TextSize = 11
+			subLbl.TextTruncate = Enum.TextTruncate.AtEnd
+			subLbl.TextXAlignment = Enum.TextXAlignment.Left
+			subLbl.Parent = rowBtn
 
-			local buyBtn = Instance.new("TextButton")
-			buyBtn.Size = UDim2.new(0, 168, 0, 48)
-			buyBtn.Position = UDim2.new(1, -180, 0.5, -24)
-			buyBtn.Font = Enum.Font.GothamBlack
-			buyBtn.TextSize = 13
-			buyBtn.TextWrapped = true
-			buyBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-			buyBtn.Parent = card
-			corner(buyBtn, 10)
+			local pill = Instance.new("TextLabel")
+			pill.Size = UDim2.new(0, 74, 0, 26)
+			pill.Position = UDim2.new(1, -84, 0.5, -13)
+			pill.BackgroundColor3 = tr.accent
+			pill.Text = "LV " .. tostring(tr.curLv) .. "/" .. tostring(#tr.cfg)
+			pill.TextColor3 = Color3.fromRGB(16, 20, 30)
+			pill.Font = Enum.Font.GothamBlack
+			pill.TextSize = 12
+			pill.Parent = rowBtn
+			corner(pill, 7)
 
-			if not nextCfg then
-				buyBtn.Text = "MAXED!"
-				buyBtn.BackgroundColor3 = Color3.fromRGB(54, 68, 92)
-			elseif lockedReason then
-				buyBtn.Text = lockedReason
-				buyBtn.BackgroundColor3 = Color3.fromRGB(64, 70, 86)
-			else
-				local canAfford = currentCash >= nextCfg.Cost
-				buyBtn.Text = "UPGRADE $" .. formatNum(nextCfg.Cost)
-				buyBtn.BackgroundColor3 = canAfford and Color3.fromRGB(34, 168, 95) or Color3.fromRGB(72, 80, 98)
-				buyBtn.MouseButton1Click:Connect(function()
-					ShopAction:FireServer(actionName, nextCfg.Id)
-				end)
+			rowBtn.MouseButton1Click:Connect(function()
+				fireAudioCue("UIClick")
+				selectedKeyByTab["Plot"] = tr.Key
+				rebuildShopList(false)
+			end)
+		end
+
+		-- Populate Right 3D Inspector for Selected Mission Control Bay Track
+		local nextCfg = selTrack.cfg[selTrack.curLv + 1]
+		inspectorStroke.Color = selTrack.accent
+		inspectorTitle.Text = selTrack.Title .. " (LV " .. tostring(selTrack.curLv) .. "/" .. tostring(#selTrack.cfg) .. ")"
+		inspectorSub.Text = nextCfg and nextCfg.Desc or "Maxed out! Apollo-Glendale Flight multiplies this further!"
+		set3DPreview("Plot_" .. selTrack.Key, "Plot", { TrackKind = selTrack.Kind, Color = selTrack.accent })
+
+		clearChildrenOfClass(chipRow, "GuiObject")
+		clearChildrenOfClass(statsHolder, "GuiObject")
+		addMilestoneChip("PASSIVE HQ CASH!", Color3.fromRGB(70, 235, 165))
+		addMilestoneChip("STACKS WITH FLIGHT!", Color3.fromRGB(248, 195, 65))
+
+		local maxLv = #selTrack.cfg
+		addStatBar("Upgrade Level", "LV " .. tostring(selTrack.curLv), nextCfg and ("→ LV " .. tostring(selTrack.curLv + 1)) or "(MAX)", selTrack.curLv / maxLv, math.min(1, (selTrack.curLv + 1) / maxLv), selTrack.accent)
+		if selTrack.Key == "Dropper" then
+			local curR = selTrack.curLv > 0 and selTrack.cfg[selTrack.curLv].CashPerSec or 0
+			local nxtR = nextCfg and nextCfg.CashPerSec or curR
+			addStatBar("Base Cash/sec", "$" .. formatNum(curR) .. "/s", nextCfg and ("→ $" .. formatNum(nxtR) .. "/s") or nil, math.sqrt(curR / 11500), math.sqrt(nxtR / 11500), Color3.fromRGB(36, 195, 188))
+		elseif selTrack.Key == "Sell" then
+			local curM = selTrack.curLv > 0 and selTrack.cfg[selTrack.curLv].Mult or 1.0
+			local nxtM = nextCfg and nextCfg.Mult or curM
+			addStatBar("Launch Bay Mult", string.format("%.2fx", curM), nextCfg and string.format("→ %.2fx", nxtM) or nil, curM / 4.6, nxtM / 4.6, Color3.fromRGB(248, 195, 65))
+		else
+			local curM = selTrack.curLv > 0 and selTrack.cfg[selTrack.curLv].DropperBoost or 1.0
+			local nxtM = nextCfg and nextCfg.DropperBoost or curM
+			addStatBar("Drone Multiplier", string.format("%.2fx", curM), nextCfg and string.format("→ %.2fx", nxtM) or nil, curM / 3.1, nxtM / 3.1, Color3.fromRGB(145, 215, 255))
+		end
+		addStatBar("Active Bay Rate", "$" .. formatNum(plotRate) .. "/sec", nil, 0, plotRate > 0 and 1 or 0.05, Color3.fromRGB(72, 235, 145))
+
+		currentInspectorAction = nil
+		if not nextCfg then
+			inspectorActionBtn.Text = "✓ MAX LEVEL!"
+			inspectorActionBtn.BackgroundColor3 = Color3.fromRGB(54, 68, 92)
+		elseif selTrack.lock then
+			inspectorActionBtn.Text = selTrack.lock
+			inspectorActionBtn.BackgroundColor3 = Color3.fromRGB(64, 70, 86)
+		else
+			local canAfford = currentCash >= nextCfg.Cost
+			inspectorActionBtn.Text = canAfford and ("UPGRADE  $" .. formatNum(nextCfg.Cost)) or ("NEED $" .. formatNum(nextCfg.Cost - currentCash) .. " MORE")
+			inspectorActionBtn.BackgroundColor3 = canAfford and Color3.fromRGB(34, 168, 95) or Color3.fromRGB(68, 76, 96)
+			currentInspectorAction = function()
+				ShopAction:FireServer(selTrack.action, nextCfg.Id)
 			end
 		end
 
-		addPlotTrack("⚡", "Auto-Dropper", dropLv, #GameConfig.PlotDroppers, GameConfig.PlotDroppers, "BuyPlotDropper", Color3.fromRGB(36, 195, 188), nil)
-		addPlotTrack("💎", "Sell Multiplier", sellLv, #GameConfig.PlotSellMults, GameConfig.PlotSellMults, "BuyPlotSell", Color3.fromRGB(248, 195, 65), nil)
-		local droneLock = dropLv <= 0 and "NEED DROPPER\nLV 1 FIRST" or nil
-		addPlotTrack("🛰️", "Sputnik Drones", droneLv, #GameConfig.PlotDrones, GameConfig.PlotDrones, "BuyPlotDrone", Color3.fromRGB(165, 215, 255), droneLock)
-
-		listScroll.CanvasSize = UDim2.new(0, 0, 0, 390)
+		listScroll.CanvasSize = UDim2.new(0, 0, 0, 330)
+		if autoScrollToNext then
+			listScroll.CanvasPosition = Vector2.zero
+		end
 		return
 	end
 
 	-- =================================================================
-	-- SPECIAL TAB 7: APOLLO-GLENDALE FLIGHT LAUNCH (SOFT RESET + PERMANENT PERKS!)
+	-- SPECIAL TAB 7: APOLLO-GLENDALE FLIGHT DECK (WITH 3D SPINNING ROCKET!)
 	-- =================================================================
 	if currentTab == "Rebirth" then
 		local nextCost = GameConfig.GetRebirthCost(rebirths)
@@ -1076,51 +1702,51 @@ local function rebuildShopList()
 		local curPieceM = GameConfig.GetRebirthPieceMult(rebirths)
 		local nxtPieceM = GameConfig.GetRebirthPieceMult(rebirths + 1)
 
-		local rankCard = makeCustomCard(104, Color3.fromRGB(248, 195, 65))
+		local rankCard = makeCustomCard(96, Color3.fromRGB(248, 195, 65))
 		local rTitle = Instance.new("TextLabel")
-		rTitle.Size = UDim2.new(1, -24, 0, 30)
-		rTitle.Position = UDim2.new(0, 14, 0, 8)
+		rTitle.Size = UDim2.new(1, -20, 0, 26)
+		rTitle.Position = UDim2.new(0, 10, 0, 8)
 		rTitle.BackgroundTransparency = 1
-		rTitle.Text = "🚀 APOLLO-GLENDALE FLIGHT RANK: F" .. tostring(rebirths)
+		rTitle.Text = "🚀 APOLLO-GLENDALE FLIGHT: F" .. tostring(rebirths)
 		rTitle.TextColor3 = Color3.fromRGB(255, 225, 95)
 		rTitle.Font = Enum.Font.FredokaOne
-		rTitle.TextSize = 21
+		rTitle.TextSize = 18
 		rTitle.TextXAlignment = Enum.TextXAlignment.Left
 		rTitle.Parent = rankCard
 
 		local rStats = Instance.new("TextLabel")
-		rStats.Size = UDim2.new(1, -24, 0, 56)
-		rStats.Position = UDim2.new(0, 14, 0, 40)
+		rStats.Size = UDim2.new(1, -20, 0, 52)
+		rStats.Position = UDim2.new(0, 10, 0, 36)
 		rStats.BackgroundTransparency = 1
 		rStats.Text = string.format(
-			"Permanent Cash Multiplier:  %.2fx  →  %.2fx  (+75%% every Flight!)\nPermanent Star-Ore Pieces:  %.2fx  →  %.2fx  (+35%% every Flight!)",
+			"Cash Mult:  %.2fx → %.2fx (+75%% forever!)\nStar-Ore Pieces:  %.2fx → %.2fx (+35%% forever!)",
 			curCashM, nxtCashM, curPieceM, nxtPieceM
 		)
 		rStats.TextColor3 = Color3.fromRGB(230, 242, 255)
 		rStats.Font = Enum.Font.GothamBold
-		rStats.TextSize = 13
+		rStats.TextSize = 12
 		rStats.TextWrapped = true
 		rStats.TextXAlignment = Enum.TextXAlignment.Left
 		rStats.Parent = rankCard
 
-		local perksCard = makeCustomCard(104, Color3.fromRGB(36, 195, 188))
+		local perksCard = makeCustomCard(112, Color3.fromRGB(36, 195, 188))
 		local pTitle = Instance.new("TextLabel")
-		pTitle.Size = UDim2.new(1, -24, 0, 24)
-		pTitle.Position = UDim2.new(0, 14, 0, 8)
+		pTitle.Size = UDim2.new(1, -20, 0, 22)
+		pTitle.Position = UDim2.new(0, 10, 0, 8)
 		pTitle.BackgroundTransparency = 1
-		pTitle.Text = "🏆 PERMANENT V.S.A. WING PERKS (NEVER RESET!)"
+		pTitle.Text = "🏆 PERMANENT V.S.A. WING PERKS"
 		pTitle.TextColor3 = Color3.fromRGB(115, 240, 230)
 		pTitle.Font = Enum.Font.GothamBlack
-		pTitle.TextSize = 13
+		pTitle.TextSize = 12
 		pTitle.TextXAlignment = Enum.TextXAlignment.Left
 		pTitle.Parent = perksCard
 
 		local pList = Instance.new("TextLabel")
-		pList.Size = UDim2.new(1, -24, 0, 66)
-		pList.Position = UDim2.new(0, 14, 0, 32)
+		pList.Size = UDim2.new(1, -20, 0, 76)
+		pList.Position = UDim2.new(0, 10, 0, 30)
 		pList.BackgroundTransparency = 1
 		pList.Text = string.format(
-			"%s Flight F1:  +15%% Permanent Walk & Vehicle Speed!\n%s Flight F2:  Keep Upgraded Astro-Pup Leashes Forever!\n%s Flight F3:  +25%% Permanent Launch Bay Sell Bonus on every load!",
+			"%s F1: +15%% Permanent Walk & Rover Speed!\n%s F2: Keep Upgraded Astro-Pup Leashes!\n%s F3: +25%% Permanent Launch Bay Sell!",
 			rebirths >= 1 and "✅" or "🔒",
 			rebirths >= 2 and "✅" or "🔒",
 			rebirths >= 3 and "✅" or "🔒"
@@ -1128,46 +1754,53 @@ local function rebuildShopList()
 		pList.TextColor3 = Color3.fromRGB(220, 232, 250)
 		pList.Font = Enum.Font.GothamBold
 		pList.TextSize = 12
+		pList.TextWrapped = true
 		pList.TextXAlignment = Enum.TextXAlignment.Left
 		pList.Parent = perksCard
 
-		local actionCard = makeCustomCard(112, Color3.fromRGB(255, 145, 55))
+		local infoCard = makeCustomCard(104, Color3.fromRGB(255, 145, 55))
 		local aInfo = Instance.new("TextLabel")
-		aInfo.Size = UDim2.new(0.62, 0, 0, 92)
-		aInfo.Position = UDim2.new(0, 14, 0, 10)
+		aInfo.Size = UDim2.new(1, -20, 1, -16)
+		aInfo.Position = UDim2.new(0, 10, 0, 8)
 		aInfo.BackgroundTransparency = 1
-		aInfo.Text = "Launches Apollo-Glendale! Resets Cash, Pieces, Gear, Rides & Bay — so you blast back way faster with permanent multipliers, Boss Trophies & [F" .. tostring(rebirths + 1) .. "] wings!\n\nNext Launch Cost: $" .. formatNum(nextCost)
+		aInfo.Text = "Blasts off the live Apollo-Glendale Rocket at HQ! Resets Cash, Gear & Bay so Flight #" .. tostring(rebirths + 1) .. " zooms past with permanent multipliers, Boss Trophies & [F" .. tostring(rebirths + 1) .. "] Wings!\nLaunch Cost: $" .. formatNum(nextCost)
 		aInfo.TextColor3 = Color3.fromRGB(235, 224, 205)
 		aInfo.Font = Enum.Font.GothamBold
-		aInfo.TextSize = 12
+		aInfo.TextSize = 11
 		aInfo.TextWrapped = true
 		aInfo.TextXAlignment = Enum.TextXAlignment.Left
-		aInfo.Parent = actionCard
+		aInfo.Parent = infoCard
+
+		-- Populate Right 3D Inspector with Spinning Apollo-Glendale Rocket!
+		inspectorStroke.Color = Color3.fromRGB(248, 195, 65)
+		inspectorTitle.Text = "Apollo-Glendale Flight #" .. tostring(rebirths + 1)
+		inspectorSub.Text = "Live Brand Blvd HQ Rocket Blast-Off + Permanent Wings!"
+		set3DPreview("Rebirth_Rocket", "Rebirth", nil)
+
+		clearChildrenOfClass(chipRow, "GuiObject")
+		clearChildrenOfClass(statsHolder, "GuiObject")
+		addMilestoneChip("PERMANENT WINGS!", Color3.fromRGB(255, 220, 82))
+		addMilestoneChip("+75% CASH FOREVER!", Color3.fromRGB(72, 240, 165))
+
+		addStatBar("Cash Multiplier", string.format("%.2fx", curCashM), string.format("→ %.2fx", nxtCashM), math.min(1, curCashM / 6), math.min(1, nxtCashM / 6), Color3.fromRGB(248, 195, 65))
+		addStatBar("Star-Ore Yield", string.format("%.2fx", curPieceM), string.format("→ %.2fx", nxtPieceM), math.min(1, curPieceM / 4), math.min(1, nxtPieceM / 4), Color3.fromRGB(36, 195, 188))
+		local launchProg = math.clamp(currentCash / math.max(1, nextCost), 0, 1)
+		addStatBar("Launch Fuel ($)", string.format("%d%% Ready", math.floor(launchProg * 100)), nil, 0, launchProg, launchProg >= 1 and Color3.fromRGB(72, 245, 145) or Color3.fromRGB(95, 185, 255))
 
 		local canRebirth = currentCash >= nextCost
 		local confirming = os.clock() < rebirthConfirmUntil
-		local rbBtn = Instance.new("TextButton")
-		rbBtn.Size = UDim2.new(0, 215, 0, 58)
-		rbBtn.Position = UDim2.new(1, -229, 0.5, -29)
-		rbBtn.Font = Enum.Font.GothamBlack
-		rbBtn.TextSize = 14
-		rbBtn.TextWrapped = true
-		rbBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-		rbBtn.Parent = actionCard
-		corner(rbBtn, 12)
-
 		if not canRebirth then
-			rbBtn.Text = "NEED $" .. formatNum(nextCost - currentCash) .. " MORE"
-			rbBtn.BackgroundColor3 = Color3.fromRGB(68, 74, 92)
+			inspectorActionBtn.Text = "NEED $" .. formatNum(nextCost - currentCash) .. " MORE"
+			inspectorActionBtn.BackgroundColor3 = Color3.fromRGB(68, 74, 92)
 		elseif confirming then
-			rbBtn.Text = "CLICK AGAIN TO\nLAUNCH APOLLO!"
-			rbBtn.BackgroundColor3 = Color3.fromRGB(235, 85, 45)
+			inspectorActionBtn.Text = "🔥 TAP AGAIN TO LAUNCH APOLLO!"
+			inspectorActionBtn.BackgroundColor3 = Color3.fromRGB(235, 85, 45)
 		else
-			rbBtn.Text = "🚀 LAUNCH F" .. tostring(rebirths + 1) .. "\n($" .. formatNum(nextCost) .. ")"
-			rbBtn.BackgroundColor3 = Color3.fromRGB(36, 180, 95)
+			inspectorActionBtn.Text = "🚀 LAUNCH F" .. tostring(rebirths + 1) .. "  ($" .. formatNum(nextCost) .. ")"
+			inspectorActionBtn.BackgroundColor3 = Color3.fromRGB(36, 180, 95)
 		end
 
-		rbBtn.MouseButton1Click:Connect(function()
+		currentInspectorAction = function()
 			if currentCash < nextCost then
 				showToast("Need $" .. formatNum(nextCost - currentCash) .. " more Cash to launch Apollo-Glendale!")
 				return
@@ -1175,19 +1808,23 @@ local function rebuildShopList()
 			if os.clock() < rebirthConfirmUntil then
 				rebirthConfirmUntil = 0
 				shopModal.Visible = false
+				isDraggingPreview = false
 				ShopAction:FireServer("PerformRebirth")
 			else
 				rebirthConfirmUntil = os.clock() + 5.0
-				rebuildShopList()
+				rebuildShopList(false)
 				task.delay(5.1, function()
 					if shopModal.Visible and currentTab == "Rebirth" and os.clock() >= rebirthConfirmUntil then
-						rebuildShopList()
+						rebuildShopList(false)
 					end
 				end)
 			end
-		end)
+		end
 
-		listScroll.CanvasSize = UDim2.new(0, 0, 0, 355)
+		listScroll.CanvasSize = UDim2.new(0, 0, 0, 336)
+		if autoScrollToNext then
+			listScroll.CanvasPosition = Vector2.zero
+		end
 		return
 	end
 
@@ -1197,145 +1834,138 @@ local function rebuildShopList()
 	local items = GameConfig[currentTab]
 	if not items then return end
 
-	for _, item in ipairs(items) do
-		local card = Instance.new("Frame")
-		card.Size = UDim2.new(1, -14, 0, 82)
-		card.BackgroundColor3 = Color3.fromRGB(22, 30, 48)
-		card.Parent = listScroll
-		corner(card, 12)
-		local accent = item.Color or item.BodyColor or Color3.fromRGB(80, 185, 255)
-		stroke(card, accent, 1.8)
-
-		local badge = Instance.new("TextLabel")
-		badge.Size = UDim2.new(0, 42, 0, 26)
-		badge.Position = UDim2.new(0, 10, 0, 10)
-		badge.BackgroundColor3 = accent
-		badge.Text = "#" .. tostring(item.Id)
-		badge.TextColor3 = Color3.fromRGB(16, 20, 30)
-		badge.Font = Enum.Font.GothamBlack
-		badge.TextSize = 13
-		badge.Parent = card
-		corner(badge, 7)
-
-		local titleSuffix = item.Class and ("  [" .. string.upper(item.Class) .. "]") or ""
-		local nameLbl = Instance.new("TextLabel")
-		nameLbl.Size = UDim2.new(0.62, 0, 0, 26)
-		nameLbl.Position = UDim2.new(0, 60, 0, 10)
-		nameLbl.BackgroundTransparency = 1
-		nameLbl.Text = item.Name .. titleSuffix
-		nameLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
-		nameLbl.Font = Enum.Font.GothamBlack
-		nameLbl.TextSize = 15
-		nameLbl.TextXAlignment = Enum.TextXAlignment.Left
-		nameLbl.Parent = card
-
-		local statsText = item.Desc
-		if currentTab == "Vehicles" then
-			statsText = string.format(
-				"+%s Cargo • %.1fx Scoop • Speed %d • Plow %d DMG • %d Seat(s)",
-				formatNum(item.StorageCapacity or 0), item.YieldMult or 1.0, item.MaxSpeed, item.MineDamage, item.Seats
-			)
-		elseif currentTab == "Backpacks" then
-			statsText = string.format("Holds %s Star-Ore Pieces — %s", formatNum(item.Capacity), item.Desc)
-		elseif currentTab == "Drills" then
-			statsText = string.format("%d Power • %.1fx Piece Yield • Range %d — %s", item.Damage, item.YieldMult or 1.0, item.Range, item.Desc)
-		elseif currentTab == "Blasters" then
-			statsText = string.format("%d Power x%d Orbs (Probe-Bots, Monsters & Bosses) — %s", item.Damage, item.Projectiles or 1, item.Desc)
-		elseif currentTab == "Leashes" then
-			statsText = string.format("Walk up to %d Astro-Pups • %.2fx Pay (+20%% V.S.A. Sell) — %s", item.MaxDogs, item.PayMultiplier, item.Desc)
+	local function isItemOwned(item)
+		if currentTab == "Vehicles" then return hasOwnedVehicle(item.Id)
+		elseif currentTab == "Backpacks" then return bpLv >= item.Id
+		elseif currentTab == "Drills" then return drillLv >= item.Id
+		elseif currentTab == "Blasters" then return blasterLv >= item.Id
+		elseif currentTab == "Leashes" then return leashLv >= item.Id
 		end
+		return false
+	end
 
-		local descLbl = Instance.new("TextLabel")
-		descLbl.Size = UDim2.new(0.68, 0, 0, 38)
-		descLbl.Position = UDim2.new(0, 12, 0, 40)
-		descLbl.BackgroundTransparency = 1
-		descLbl.Text = statsText
-		descLbl.TextColor3 = Color3.fromRGB(195, 212, 235)
-		descLbl.Font = Enum.Font.Gotham
-		descLbl.TextSize = 12
-		descLbl.TextWrapped = true
-		descLbl.TextXAlignment = Enum.TextXAlignment.Left
-		descLbl.Parent = card
+	local function isItemEquipped(item)
+		if currentTab == "Vehicles" then return eqVeh == item.Id
+		elseif currentTab == "Backpacks" then return bpLv == item.Id
+		elseif currentTab == "Drills" then return drillLv == item.Id
+		elseif currentTab == "Blasters" then return blasterLv == item.Id
+		elseif currentTab == "Leashes" then return leashLv == item.Id
+		end
+		return false
+	end
 
-		local buyBtn = Instance.new("TextButton")
-		buyBtn.Size = UDim2.new(0, 152, 0, 46)
-		buyBtn.Position = UDim2.new(1, -162, 0.5, -23)
-		buyBtn.Font = Enum.Font.GothamBlack
-		buyBtn.TextSize = 14
-		buyBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-		buyBtn.TextStrokeTransparency = 0.35
-		buyBtn.Parent = card
-		corner(buyBtn, 10)
-
-		local canAfford = currentCash >= (item.Cost or 0)
-
-		if currentTab == "Vehicles" then
-			local owned = hasOwnedVehicle(item.Id)
-			if owned and eqVeh == item.Id then
-				buyBtn.Text = "SPAWN ROVER"
-				buyBtn.BackgroundColor3 = Color3.fromRGB(34, 168, 95)
-			elseif owned then
-				buyBtn.Text = "EQUIP & SPAWN"
-				buyBtn.BackgroundColor3 = Color3.fromRGB(40, 130, 225)
-			else
-				buyBtn.Text = "BUY  $" .. formatNum(item.Cost)
-				buyBtn.BackgroundColor3 = canAfford and Color3.fromRGB(34, 168, 95) or Color3.fromRGB(72, 80, 98)
-			end
-			buyBtn.MouseButton1Click:Connect(function()
-				ShopAction:FireServer("BuyOrEquipVehicle", item.Id)
-				if owned or canAfford then
-					shopModal.Visible = false
-					rebirthConfirmUntil = 0
-				end
-			end)
-		elseif currentTab == "Backpacks" then
-			if bpLv >= item.Id then
-				buyBtn.Text = bpLv == item.Id and "EQUIPPED" or "OWNED"
-				buyBtn.BackgroundColor3 = Color3.fromRGB(54, 68, 92)
-			else
-				buyBtn.Text = "BUY  $" .. formatNum(item.Cost)
-				buyBtn.BackgroundColor3 = canAfford and Color3.fromRGB(34, 168, 95) or Color3.fromRGB(72, 80, 98)
-				buyBtn.MouseButton1Click:Connect(function()
-					ShopAction:FireServer("BuyBackpack", item.Id)
-				end)
-			end
-		elseif currentTab == "Drills" then
-			if drillLv >= item.Id then
-				buyBtn.Text = drillLv == item.Id and "EQUIPPED" or "OWNED"
-				buyBtn.BackgroundColor3 = Color3.fromRGB(54, 68, 92)
-			else
-				buyBtn.Text = "BUY  $" .. formatNum(item.Cost)
-				buyBtn.BackgroundColor3 = canAfford and Color3.fromRGB(34, 168, 95) or Color3.fromRGB(72, 80, 98)
-				buyBtn.MouseButton1Click:Connect(function()
-					ShopAction:FireServer("BuyDrill", item.Id)
-				end)
-			end
-		elseif currentTab == "Blasters" then
-			if blasterLv >= item.Id then
-				buyBtn.Text = blasterLv == item.Id and "EQUIPPED" or "OWNED"
-				buyBtn.BackgroundColor3 = Color3.fromRGB(54, 68, 92)
-			else
-				buyBtn.Text = "BUY  $" .. formatNum(item.Cost)
-				buyBtn.BackgroundColor3 = canAfford and Color3.fromRGB(34, 168, 95) or Color3.fromRGB(72, 80, 98)
-				buyBtn.MouseButton1Click:Connect(function()
-					ShopAction:FireServer("BuyBlaster", item.Id)
-				end)
-			end
-		elseif currentTab == "Leashes" then
-			if leashLv >= item.Id then
-				buyBtn.Text = leashLv == item.Id and "EQUIPPED" or "OWNED"
-				buyBtn.BackgroundColor3 = Color3.fromRGB(54, 68, 92)
-			else
-				buyBtn.Text = "BUY  $" .. formatNum(item.Cost)
-				buyBtn.BackgroundColor3 = canAfford and Color3.fromRGB(34, 168, 95) or Color3.fromRGB(72, 80, 98)
-				buyBtn.MouseButton1Click:Connect(function()
-					ShopAction:FireServer("BuyLeash", item.Id)
-				end)
-			end
+	local firstUnownedIdx = nil
+	for idx, item in ipairs(items) do
+		if not isItemOwned(item) then
+			firstUnownedIdx = idx
+			break
 		end
 	end
 
-	listScroll.CanvasSize = UDim2.new(0, 0, 0, #items * 91 + 12)
+	local defaultIdx = firstUnownedIdx or #items
+	if autoScrollToNext or not selectedKeyByTab[currentTab] then
+		selectedKeyByTab[currentTab] = items[defaultIdx].Id
+	end
+	local selectedId = selectedKeyByTab[currentTab]
+	local selectedItem = items[defaultIdx]
+	for _, it in ipairs(items) do
+		if it.Id == selectedId then selectedItem = it; break end
+	end
+
+	for idx, item in ipairs(items) do
+		local owned = isItemOwned(item)
+		local equipped = isItemEquipped(item)
+		local isNextUp = (idx == firstUnownedIdx)
+		local isSelected = (item.Id == selectedItem.Id)
+		local canAfford = currentCash >= (item.Cost or 0)
+		local accent = item.Color or item.BodyColor or Color3.fromRGB(80, 185, 255)
+
+		local rowBtn = Instance.new("TextButton")
+		rowBtn.Size = UDim2.new(1, -10, 0, 64)
+		rowBtn.BackgroundColor3 = isSelected and Color3.fromRGB(28, 42, 68) or Color3.fromRGB(20, 28, 45)
+		rowBtn.Text = ""
+		rowBtn.AutoButtonColor = false
+		rowBtn.Parent = listScroll
+		corner(rowBtn, 11)
+		stroke(rowBtn, isSelected and Color3.fromRGB(255, 224, 92) or (isNextUp and Color3.fromRGB(72, 235, 165) or Color3.fromRGB(44, 62, 92)), isSelected and 2.5 or 1.4)
+
+		-- Procedural Vector Art Tile (GMM-20: crisp vector icon for every item!)
+		local iconTile = makeBox(rowBtn, UDim2.new(0, 48, 0, 48), UDim2.new(0, 8, 0.5, -24), Color3.fromRGB(12, 20, 34), 9)
+		stroke(iconTile, accent, 1.4)
+		HangarPreviewBuilder.DrawItemIcon(iconTile, currentTab, item)
+
+		local nameLbl = Instance.new("TextLabel")
+		nameLbl.Size = UDim2.new(1, -158, 0, 22)
+		nameLbl.Position = UDim2.new(0, 64, 0, 9)
+		nameLbl.BackgroundTransparency = 1
+		nameLbl.Text = "#" .. tostring(item.Id) .. " " .. item.Name
+		nameLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+		nameLbl.Font = Enum.Font.GothamBlack
+		nameLbl.TextSize = 13
+		nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
+		nameLbl.TextXAlignment = Enum.TextXAlignment.Left
+		nameLbl.Parent = rowBtn
+
+		local subLbl = Instance.new("TextLabel")
+		subLbl.Size = UDim2.new(1, -158, 0, 18)
+		subLbl.Position = UDim2.new(0, 64, 0, 34)
+		subLbl.BackgroundTransparency = 1
+		if equipped then
+			subLbl.Text = "Equipped & Active"
+			subLbl.TextColor3 = Color3.fromRGB(95, 240, 225)
+		elseif owned then
+			subLbl.Text = currentTab == "Vehicles" and "Owned — Select to Spawn" or "Owned"
+			subLbl.TextColor3 = Color3.fromRGB(155, 182, 212)
+		else
+			subLbl.Text = "$" .. formatNum(item.Cost) .. (canAfford and "  •  Ready!" or "")
+			subLbl.TextColor3 = canAfford and Color3.fromRGB(110, 252, 150) or Color3.fromRGB(178, 195, 218)
+		end
+		subLbl.Font = Enum.Font.GothamBold
+		subLbl.TextSize = 11
+		subLbl.TextTruncate = Enum.TextTruncate.AtEnd
+		subLbl.TextXAlignment = Enum.TextXAlignment.Left
+		subLbl.Parent = rowBtn
+
+		-- Right Status / Milestone Pill
+		local pill = Instance.new("TextLabel")
+		pill.Size = UDim2.new(0, 82, 0, 24)
+		pill.Position = UDim2.new(1, -90, 0.5, -12)
+		pill.Font = Enum.Font.GothamBlack
+		pill.TextSize = 10
+		pill.Parent = rowBtn
+		corner(pill, 7)
+
+		if isNextUp then
+			pill.Text = canAfford and "✨ BUY NOW" or "NEXT UP"
+			pill.BackgroundColor3 = canAfford and Color3.fromRGB(72, 235, 135) or Color3.fromRGB(248, 198, 68)
+			pill.TextColor3 = Color3.fromRGB(16, 20, 30)
+		elseif equipped then
+			pill.Text = "ACTIVE"
+			pill.BackgroundColor3 = Color3.fromRGB(36, 195, 188)
+			pill.TextColor3 = Color3.fromRGB(14, 22, 32)
+		elseif owned then
+			pill.Text = "✓ OWNED"
+			pill.BackgroundColor3 = Color3.fromRGB(48, 60, 82)
+			pill.TextColor3 = Color3.fromRGB(205, 220, 240)
+		else
+			pill.Text = "$" .. formatNum(item.Cost)
+			pill.BackgroundColor3 = canAfford and Color3.fromRGB(34, 155, 88) or Color3.fromRGB(36, 44, 64)
+			pill.TextColor3 = canAfford and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(165, 182, 205)
+		end
+
+		rowBtn.MouseButton1Click:Connect(function()
+			fireAudioCue("UIClick")
+			selectedKeyByTab[currentTab] = item.Id
+			rebuildShopList(false)
+		end)
+	end
+
+	listScroll.CanvasSize = UDim2.new(0, 0, 0, #items * 70 + 10)
+	if autoScrollToNext then
+		listScroll.CanvasPosition = Vector2.new(0, math.max(0, (defaultIdx - 2) * 70))
+	end
+
+	populateStandardInspector(currentTab, selectedItem, eqVeh, bpLv, drillLv, blasterLv, leashLv)
 end
 
 for _, tabInfo in ipairs({
@@ -1356,23 +1986,109 @@ for _, tabInfo in ipairs({
 	tb.TextScaled = true
 	tb.Parent = tabRow
 	corner(tb, 9)
+	local tbPad = Instance.new("UIPadding")
+	tbPad.PaddingLeft = UDim.new(0, 4)
+	tbPad.PaddingRight = UDim.new(0, 4)
+	tbPad.Parent = tb
+	local tbCap = Instance.new("UITextSizeConstraint")
+	tbCap.MaxTextSize = 13
+	tbCap.Parent = tb
 	tabButtons[tabInfo.Key] = tb
 	tb.MouseButton1Click:Connect(function()
+		fireAudioCue("UIClick")
 		currentTab = tabInfo.Key
 		rebirthConfirmUntil = 0
-		listScroll.CanvasPosition = Vector2.new(0, 0)
-		rebuildShopList()
+		rebuildShopList(true)
 	end)
 end
 
--- Left Dock Visual Icon Buttons!
-makeVisualButton("shop", "V.S.A. HANGAR", "Rovers • Bay • Flight", Color3.fromRGB(36, 195, 188), function()
+-- Left Dock Visual Icon Buttons + BP-01 3px Goal-Gradient Progress Strip inside V.S.A. HANGAR!
+local readyGoalTab = nil
+local shopDockBtn, shopSubLbl, shopBtnStroke = makeVisualButton("shop", "V.S.A. HANGAR", "Rovers • Bay • Flight", Color3.fromRGB(36, 195, 188), function()
 	shopModal.Visible = not shopModal.Visible
+	isDraggingPreview = false
 	rebirthConfirmUntil = 0
 	if shopModal.Visible then
-		rebuildShopList()
+		if readyGoalTab then
+			currentTab = readyGoalTab
+		end
+		rebuildShopList(true)
 	end
 end)
+
+local shopGoalTrack = Instance.new("Frame")
+shopGoalTrack.Name = "GoalGradientTrack"
+shopGoalTrack.Size = UDim2.new(1, -16, 0, 4)
+shopGoalTrack.Position = UDim2.new(0, 8, 1, -6)
+shopGoalTrack.BackgroundColor3 = Color3.fromRGB(26, 38, 58)
+shopGoalTrack.BorderSizePixel = 0
+shopGoalTrack.Parent = shopDockBtn
+corner(shopGoalTrack, 2)
+
+local shopGoalFill = Instance.new("Frame")
+shopGoalFill.Name = "GoalGradientFill"
+shopGoalFill.Size = UDim2.new(0, 0, 1, 0)
+shopGoalFill.BackgroundColor3 = Color3.fromRGB(36, 195, 188)
+shopGoalFill.BorderSizePixel = 0
+shopGoalFill.Parent = shopGoalTrack
+corner(shopGoalFill, 2)
+
+local function updateHangarGoalStrip()
+	local best = nil
+	local function consider(tabKey, name, cost)
+		if cost and cost > 0 then
+			if not best or cost < best.Cost then
+				best = { Tab = tabKey, Name = name, Cost = cost }
+			end
+		end
+	end
+
+	local bpLv = player:GetAttribute("BackpackLevel") or 1
+	local drillLv = player:GetAttribute("DrillLevel") or 1
+	local blasterLv = player:GetAttribute("BlasterLevel") or 1
+	local rebirths = player:GetAttribute("Rebirths") or 0
+
+	for _, v in ipairs(GameConfig.Vehicles) do
+		if not hasOwnedVehicle(v.Id) then consider("Vehicles", v.Name, v.Cost); break end
+	end
+	if GameConfig.Drills[drillLv + 1] then
+		consider("Drills", GameConfig.Drills[drillLv + 1].Name, GameConfig.Drills[drillLv + 1].Cost)
+	end
+	if GameConfig.Backpacks[bpLv + 1] then
+		consider("Backpacks", GameConfig.Backpacks[bpLv + 1].Name, GameConfig.Backpacks[bpLv + 1].Cost)
+	end
+	if GameConfig.Blasters[blasterLv + 1] then
+		consider("Blasters", GameConfig.Blasters[blasterLv + 1].Name, GameConfig.Blasters[blasterLv + 1].Cost)
+	end
+	local rbCost = GameConfig.GetRebirthCost(rebirths)
+	consider("Rebirth", "Flight #" .. tostring(rebirths + 1), rbCost)
+
+	if not best then
+		readyGoalTab = nil
+		shopGoalFill.Size = UDim2.new(1, 0, 1, 0)
+		shopGoalFill.BackgroundColor3 = Color3.fromRGB(248, 198, 68)
+		shopSubLbl.Text = "Rovers • Bay • Flight"
+		shopSubLbl.TextColor3 = Color3.fromRGB(36, 195, 188)
+		shopBtnStroke.Color = Color3.fromRGB(36, 195, 188)
+		return
+	end
+
+	local ratio = math.clamp(currentCash / math.max(1, best.Cost), 0, 1)
+	shopGoalFill.Size = UDim2.new(ratio, 0, 1, 0)
+	if ratio >= 1 then
+		readyGoalTab = best.Tab
+		shopGoalFill.BackgroundColor3 = Color3.fromRGB(255, 212, 72)
+		shopBtnStroke.Color = Color3.fromRGB(255, 212, 72)
+		shopSubLbl.TextColor3 = Color3.fromRGB(255, 224, 92)
+		shopSubLbl.Text = "✨ READY: " .. best.Name .. "!"
+	else
+		readyGoalTab = nil
+		shopGoalFill.BackgroundColor3 = Color3.fromRGB(36, 195, 188)
+		shopBtnStroke.Color = Color3.fromRGB(36, 195, 188)
+		shopSubLbl.TextColor3 = Color3.fromRGB(115, 228, 224)
+		shopSubLbl.Text = string.format("%d%% → %s", math.floor(ratio * 100), best.Name)
+	end
+end
 
 makeVisualButton("vehicle", "SPAWN ROVER", "+25% Launch Bay Sell!", Color3.fromRGB(70, 235, 145), function()
 	SpawnVehicle:FireServer()
@@ -1564,11 +2280,12 @@ local function watchCash()
 		local txt = "$" .. formatNum(c.Value)
 		cashLabel.Text = txt
 		shopCashPill.Text = "💵 " .. txt
+		updateHangarGoalStrip()
 		if shopModal.Visible then
 			if currentTab == "Rebirth" and os.clock() < rebirthConfirmUntil then
 				return
 			end
-			rebuildShopList()
+			rebuildShopList(false)
 		end
 	end
 	c.Changed:Connect(update)
@@ -1581,11 +2298,13 @@ for _, attr in ipairs({
 	"EquippedVehicle", "OwnedVehicles", "PlotDropperLevel", "PlotSellLevel", "PlotDroneLevel", "Rebirths"
 }) do
 	player:GetAttributeChangedSignal(attr):Connect(function()
+		updateHangarGoalStrip()
 		if shopModal.Visible then
-			rebuildShopList()
+			rebuildShopList(false)
 		end
 	end)
 end
+updateHangarGoalStrip()
 
 -- Update Plot Vault & Rate text IN PLACE so we NEVER destroy buttons mid-click!
 for _, pAttr in ipairs({ "PlotVaultCash", "PlotCashPerSec" }) do
@@ -1784,8 +2503,9 @@ task.spawn(function()
 			local onShop = shopDist <= 13
 			if onShop and not wasOnShopPad and not shopModal.Visible then
 				shopModal.Visible = true
+				isDraggingPreview = false
 				rebirthConfirmUntil = 0
-				rebuildShopList()
+				rebuildShopList(true)
 			end
 			wasOnShopPad = onShop
 
@@ -1807,8 +2527,9 @@ task.spawn(function()
 			if onPlot and not wasOnPlotPad and not shopModal.Visible then
 				currentTab = "Plot"
 				shopModal.Visible = true
+				isDraggingPreview = false
 				rebirthConfirmUntil = 0
-				rebuildShopList()
+				rebuildShopList(true)
 			end
 			wasOnPlotPad = onPlot
 		end
@@ -1991,6 +2712,11 @@ VisualFX.OnClientEvent:Connect(function(kind, data)
 		local launcher = tostring(data.LauncherName or "V.S.A. Crew")
 		local rank = tonumber(data.FlightRank) or 1
 		showToast("🚀 3... 2... 1... " .. launcher .. " LAUNCHED APOLLO-GLENDALE FLIGHT #" .. tostring(rank) .. "!")
+		if launcher == player.Name then
+			task.delay(4.6, function()
+				showFlightDebrief(rank)
+			end)
+		end
 
 		-- Cap simultaneous client rockets cleanly (offset slightly if 2 players launch at the exact same second!)
 		local existingRockets = 0

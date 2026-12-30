@@ -456,6 +456,8 @@ VisualFX.OnClientEvent:Connect(function(kind, payload)
 			if canPlayCategory("PvpBounce") then
 				play3D(payload.Position, getSoundId("Pop"), 0.36, 1.24 + randJitter(0.08), 10, 75, 0.25)
 			end
+		elseif tag == "HydrantTreat" then
+			play3D(payload.Position, getSoundId("Pop", "DogBark"), 0.40, 1.24 + randJitter(0.06), 14, 95, 0.30)
 		else
 			-- Meteor shatter!
 			if canPlayCategory("MeteorShatter") then
